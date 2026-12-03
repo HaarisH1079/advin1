@@ -8,14 +8,15 @@ Run:   python server.py            (then open http://localhost:8000)
 MongoDB Atlas (optional): put your connection string in .env as MONGODB_URI=... (or set the
        MONGODB_URI environment variable, as on Vercel) and run  pip install -r requirements.txt.
        Then every record is stored in Atlas (database "assetdesk": assets, people, movements, ...,
-       users) and invoice files in GridFS (invoices.files / invoices.chunks). Without it, ./data is used.
+       users) and invoice files as binary data in the "invoice_files" collection. Without it, ./data is used.
 
 Vercel: api/index.py imports the WSGI "app" defined at the end of this file; vercel.json builds the React
        app (frontend/) and sends /api/* here. Set MONGODB_URI (and SECRET_KEY) in Vercel > Environment Variables.
 
 - Serves the React frontend from ./static
 - Stores all inventory data in ./data/data.json (created from ./data/demo_data.json on first run)
-- Every rule (IDs, statuses, assignments, repairs, validation, reports, CSV export) lives here.
+- Every rule (IDs, statuses, assignments, repairs, validation, reports, Excel export) lives here.
+- Reports: GET /api/reports (list), /api/reports/<name> (table as JSON), /api/reports/<name>.xlsx, /api/reports/all.xlsx
 - Login: users are kept in ./data/users.json (passwords stored as salted PBKDF2 hashes).
   Default accounts on first run: admin / admin123 (full access) and staff / adv123 (no "Manage" section).
 - Every assignment, shift, stock transaction and maintenance record stores who made it ("by").
@@ -25,7 +26,7 @@ Vercel: api/index.py imports the WSGI "app" defined at the end of this file; ver
 """
 import base64
 import copy
-import csv
+import zipfile
 import hashlib
 import hmac
 import io
@@ -39,6 +40,7 @@ import time
 import traceback
 import webbrowser
 from datetime import date
+from xml.sax.saxutils import escape as xml_escape
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -224,11 +226,13 @@ def store_put(name, text):
     os.replace(tmp, path)
 
 
-def upload_put(fid, raw):
+def upload_put(fid, raw, name=""):
+    """Atlas: one document per file in "invoice_files", the file itself stored as BSON binary (data field)."""
     if USE_MONGO:
-        mongo()
-        _MONGO["fs"].put(raw, _id=fid, filename=fid,
-                         contentType=UPLOAD_TYPES.get(os.path.splitext(fid)[1], "application/octet-stream"))
+        from bson.binary import Binary
+        mongo()["invoice_files"].replace_one({"_id": fid}, {
+            "_id": fid, "name": name or fid, "contentType": UPLOAD_TYPES.get(os.path.splitext(fid)[1], "application/octet-stream"),
+            "size": len(raw), "uploadedBy": actor(), "uploadedOn": today(), "data": Binary(raw)}, upsert=True)
         return
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     with open(os.path.join(UPLOAD_DIR, fid), "wb") as f:
@@ -237,8 +241,10 @@ def upload_put(fid, raw):
 
 def upload_get(fid):
     if USE_MONGO:
-        mongo()
-        f = _MONGO["fs"].find_one({"_id": fid})
+        doc = mongo()["invoice_files"].find_one({"_id": fid})
+        if doc:
+            return bytes(doc["data"])
+        f = _MONGO["fs"].find_one({"_id": fid})  # files saved by v2.4 (GridFS)
         return f.read() if f else None
     path = os.path.join(UPLOAD_DIR, fid)
     if not os.path.isfile(path):
@@ -249,16 +255,22 @@ def upload_get(fid):
 
 def upload_exists(fid):
     if USE_MONGO:
-        mongo()
-        return _MONGO["fs"].exists(fid)
+        return bool(mongo()["invoice_files"].count_documents({"_id": fid}, limit=1)) or _MONGO["fs"].exists(fid)
     return os.path.isfile(os.path.join(UPLOAD_DIR, fid))
 
 
 def copy_local_uploads_to_mongo():
-    """First run on Atlas: invoice files already in ./data/uploads are copied into GridFS."""
-    if not (USE_MONGO and os.path.isdir(UPLOAD_DIR)):
+    """On Atlas: invoice files from ./data/uploads (or GridFS, used by v2.4) are copied into "invoice_files"."""
+    if not USE_MONGO:
         return 0
     n = 0
+    files = mongo()["invoice_files"]
+    for g in list(_MONGO["fs"].find()):
+        if not files.count_documents({"_id": g._id}, limit=1):
+            upload_put(g._id, g.read())
+            n += 1
+    if not os.path.isdir(UPLOAD_DIR):
+        return n
     for fid in os.listdir(UPLOAD_DIR):
         if re.match(r"^[0-9a-f]{24}\.[a-z]+$", fid) and not upload_exists(fid):
             with open(os.path.join(UPLOAD_DIR, fid), "rb") as f:
@@ -405,7 +417,8 @@ def users_api(method, p, body, me):
 
 
 # Parts of the API only an admin may use (the "Manage" section: employees, locations, reports, settings).
-ADMIN_ONLY = {"employees", "locations", "categories", "systems", "restore", "wipe", "reset", "users", "export", "backup"}
+ADMIN_ONLY = {"employees", "locations", "categories", "systems", "restore", "wipe", "reset", "users", "reports", "backup"}
+STAFF_REPORTS = {"trash", "stock"}   # reports staff may open from the Trash tab and the Stock Transactions page
 
 
 # ----------------------------------------------------------------- invoice uploads
@@ -424,7 +437,7 @@ def save_upload(body):
     if len(raw) > MAX_UPLOAD:
         raise ApiError("File is larger than %d MB" % (MAX_UPLOAD // (1024 * 1024)))
     fid = secrets.token_hex(12) + ext
-    upload_put(fid, raw)
+    upload_put(fid, raw, name)
     return {"ok": True, "file": {"id": fid, "name": name}}
 
 
@@ -1232,48 +1245,237 @@ def state(db):
             "nextIds": {"ASSET": next_product_id(db, "ASSET"), "COMPONENT": next_product_id(db, "COMPONENT")}}
 
 
-def csv_text(rows):
-    buf = io.StringIO()
-    w = csv.writer(buf, quoting=csv.QUOTE_ALL, lineterminator="\n")
-    for r in rows:
-        w.writerow(["" if v is None else v for v in r])
-    return "﻿" + buf.getvalue()
+# ----------------------------------------------------------------- reports (shown in the app, exported to Excel)
+
+REPORTS = [
+    ("summary", "Inventory summary", "Products per type: total, working, not working, each status and value."),
+    ("assets", "Asset register", "Every product with ID, serial, type, purchase details, location, assignment and status."),
+    ("assignments", "Employee allocation", "Products currently with an employee, with department and location."),
+    ("locations", "Products by location", "Each location (and Inventory): systems, products, working / not working and value."),
+    ("maintenance", "Maintenance", "Repair cases: issue, vendor, cost, status and who logged / resolved them."),
+    ("transactions", "Stock transactions", "Purchases, receipts, returns and adjustments with references."),
+    ("movements", "Movement history", "Every add, assign, shift, return and trash move, newest first, with who did it."),
+    ("stock", "Stock log", "All device logs together: movements, stock transactions and maintenance."),
+    ("trash", "Dead stock", "Products in Trash: life span, cost, repairs and usage."),
+    ("requests", "Product requests", "Staff requests and the admin decisions."),
+]
+REPORT_NAMES = {k: t for k, t, _ in REPORTS}
 
 
-def export_csv(db, kind, qs):
-    if kind == "assets":
-        keys = ["id", "name", "type", "category", "condition", "brand", "model", "serial", "location", "status", "employee",
-                "dept", "purchaseDate", "purchaseCost", "vendor", "invoice", "invoiceFile", "warranty", "notes", "addedBy"]
-        val = lambda a, k: cat_type(db, a.get("category")) if k == "type" else (a.get(k) or {}).get("name", "") if k == "invoiceFile" else a.get(k, "")
-        rows = [keys] + [[val(a, k) for k in keys] for a in db["assets"]]
-        return "asset-register.csv", csv_text(rows)
-    if kind == "assignments":
-        rows = [["Asset ID", "Asset", "Employee", "Department", "Location", "Assigned Date"]] + [
-            [a["id"], a["name"], a.get("employee"), a.get("dept"), a.get("location"), a.get("assignedDate")]
-            for a in db["assets"] if a.get("status") == "Assigned"]
-        return "employee-asset-allocation.csv", csv_text(rows)
-    if kind == "maintenance":
-        rows = [["Case ID", "Asset ID", "Issue", "Date", "Vendor", "Cost", "Status", "Logged by", "Last updated by", "Resolved by"]] + [
-            [m["id"], m["assetId"], m.get("issue"), m.get("date"), m.get("vendor"), m.get("cost"), m.get("status"),
-             m.get("by"), m.get("updatedBy"), m.get("resolvedBy")]
-            for m in db["maintenance"]]
-        return "maintenance-report.csv", csv_text(rows)
-    if kind == "transactions":
-        rows = [["Date", "Type", "Item", "Quantity", "Reference", "Vendor", "Notes", "By"]] + [
-            [t.get("date"), t.get("type"), t.get("item"), t.get("quantity"), t.get("reference"), t.get("vendor"), t.get("notes"), t.get("by")]
-            for t in db["transactions"]]
-        return "stock-transactions.csv", csv_text(rows)
-    if kind == "stock":
+def col(key, label, typ="text"):
+    return {"key": key, "label": label, "type": typ}
+
+
+def build_report(db, kind, qs=None):
+    """One report as {name, title, description, columns, rows}; the same data feeds the screen and the Excel file."""
+    qs = qs or {}
+    assets = {a["id"]: a for a in db["assets"]}
+    aname = lambda i: (assets.get(i) or {}).get("name", "")
+    if kind == "summary":
+        cols = [col("type", "Product type"), col("category", "Category"), col("total", "Total", "number"),
+                col("working", "Working", "number"), col("notWorking", "Not working", "number")] + \
+               [col(st, st, "number") for st in STATUSES] + [col("value", "Purchase value", "money")]
+        rows = []
+        for r_ in stats(db)["categorySummary"]:
+            value = sum(num(a.get("purchaseCost")) for a in db["assets"] if a.get("category") == r_["category"])
+            rows.append([r_["type"], r_["category"], r_["total"], r_["working"], r_["notWorking"]] +
+                        [r_[st] for st in STATUSES] + [value])
+    elif kind == "assets":
+        cols = [col("id", "ID"), col("name", "Name"), col("ptype", "Product type"), col("category", "Category"),
+                col("brand", "Brand"), col("model", "Model"), col("serial", "Serial"), col("status", "Status"),
+                col("condition", "Condition"), col("location", "Location"), col("employee", "Employee"),
+                col("dept", "Department"), col("purchaseDate", "Purchase date", "date"), col("cost", "Purchase cost", "money"),
+                col("vendor", "Vendor"), col("invoice", "Invoice no."), col("invoiceFile", "Invoice file"),
+                col("warranty", "Warranty until", "date"), col("addedBy", "Added by"), col("approvedBy", "Approved by")]
+        rows = [[a["id"], a.get("name"), cat_type(db, a.get("category")), a.get("category"), a.get("brand"), a.get("model"),
+                 a.get("serial"), a.get("status"), a.get("condition"), a.get("location"), a.get("employee"), a.get("dept"),
+                 a.get("purchaseDate"), num(a.get("purchaseCost")), a.get("vendor"), a.get("invoice"),
+                 (a.get("invoiceFile") or {}).get("name", ""), a.get("warranty"), a.get("addedBy"), a.get("approvedBy")]
+                for a in reversed(db["assets"])]
+    elif kind == "assignments":
+        cols = [col("id", "Asset ID"), col("name", "Asset"), col("category", "Category"), col("employee", "Employee"),
+                col("dept", "Department"), col("location", "Location"), col("assignedDate", "Assigned on", "date"),
+                col("cost", "Value", "money")]
+        rows = [[a["id"], a.get("name"), a.get("category"), a.get("employee"), a.get("dept"), a.get("location"),
+                 a.get("assignedDate"), num(a.get("purchaseCost"))] for a in db["assets"] if a.get("employee")]
+        rows.sort(key=lambda x: (x[3] or "", x[0]))
+    elif kind == "locations":
+        cols = [col("location", "Location"), col("systems", "Systems", "number"), col("products", "Products", "number"),
+                col("assets", "Assets", "number"), col("components", "Components", "number"),
+                col("withEmp", "With employees", "number"), col("working", "Working", "number"),
+                col("notWorking", "Not working", "number"), col("value", "Value", "money")]
+        rows = []
+        for loc in [STORE] + db["labs"]:
+            items = [a for a in db["assets"] if a.get("location") == loc and a.get("status") != "Dead"]
+            rows.append([loc, sum(1 for x in db["systems"] if x.get("lab") == loc), len(items),
+                         sum(1 for a in items if cat_type(db, a.get("category")) == "Asset"),
+                         sum(1 for a in items if cat_type(db, a.get("category")) == "Component"),
+                         sum(1 for a in items if a.get("employee")),
+                         sum(1 for a in items if a.get("condition") != "Not Working"),
+                         sum(1 for a in items if a.get("condition") == "Not Working"),
+                         sum(num(a.get("purchaseCost")) for a in items)])
+    elif kind == "maintenance":
+        cols = [col("id", "Case"), col("assetId", "Asset ID"), col("asset", "Asset"), col("issue", "Issue"),
+                col("date", "Date", "date"), col("vendor", "Vendor"), col("cost", "Cost", "money"), col("status", "Status"),
+                col("resolution", "Resolution"), col("by", "Logged by"), col("resolvedBy", "Resolved by")]
+        rows = [[m.get("id"), m.get("assetId"), aname(m.get("assetId")), m.get("issue"), m.get("date"), m.get("vendor"),
+                 num(m.get("cost")), m.get("status"), m.get("resolution"), m.get("by"), m.get("resolvedBy")]
+                for m in reversed(db["maintenance"])]
+    elif kind == "transactions":
+        cols = [col("date", "Date", "date"), col("type", "Type"), col("item", "Item"), col("quantity", "Quantity", "number"),
+                col("reference", "Reference"), col("vendor", "Vendor"), col("notes", "Notes"), col("by", "By")]
+        rows = [[t.get("date"), t.get("type"), t.get("item"), num(t.get("quantity")), t.get("reference"), t.get("vendor"),
+                 t.get("notes"), t.get("by")] for t in sorted(db["transactions"], key=lambda t: t.get("date") or "", reverse=True)]
+    elif kind == "movements":
+        cols = [col("date", "Date", "date"), col("assetId", "Asset ID"), col("asset", "Asset"), col("action", "Action"),
+                col("from", "From"), col("to", "To"), col("notes", "Notes"), col("by", "By")]
+        ms = list(enumerate(db["movements"]))
+        ms.sort(key=lambda x: (x[1].get("date") or "", x[0]), reverse=True)
+        rows = [[m.get("date"), m.get("assetId"), aname(m.get("assetId")), m.get("action"), m.get("from"), m.get("to"),
+                 m.get("notes"), m.get("by")] for _, m in ms]
+    elif kind == "stock":
         g = lambda k: (qs.get(k) or [""])[0]
-        assets = {a["id"]: a for a in db["assets"]}
         logs = filter_logs(db, log_entries(db), g("q"), g("kind"), g("from"), g("to"), g("status"))
-        rows = [["Date", "Event", "Device / Item", "Asset ID", "From → To", "Details", "Current status", "By"]]
-        for e in logs:
-            a = assets.get(e.get("id"))
-            rows.append([e["date"], e["event"], a["name"] if a else e.get("item"), e.get("id", ""), e["move"], e["info"],
-                         a["status"] if a else "", e.get("by", "")])
-        return "stock-report.csv", csv_text(rows)
-    raise ApiError("Unknown report", 404)
+        cols = [col("date", "Date", "date"), col("event", "Event"), col("by", "By"), col("item", "Device / Item"),
+                col("id", "Asset ID"), col("move", "From → To"), col("info", "Details"), col("status", "Current status")]
+        rows = [[e["date"], e["event"], e.get("by", ""), aname(e.get("id")) or e.get("item", ""), e.get("id", ""), e["move"],
+                 e["info"], (assets.get(e.get("id")) or {}).get("status", "")] for e in logs]
+    elif kind == "trash":
+        cols = [col("id", "ID"), col("name", "Product"), col("category", "Category"), col("purchaseDate", "Purchased", "date"),
+                col("deadDate", "Dead on", "date"), col("aliveDays", "Alive (days)", "number"), col("alive", "Alive"),
+                col("cost", "Purchase cost", "money"), col("repairs", "Repairs", "number"), col("repairCost", "Repair cost", "money"),
+                col("totalCost", "Total cost", "money"), col("costPerMonth", "Cost per month", "money"),
+                col("usagePct", "Usage", "pct"), col("employees", "Used by"), col("reason", "Reason"), col("deadBy", "Marked dead by")]
+        dead = sorted([a for a in db["assets"] if a.get("status") == "Dead"], key=lambda a: a.get("deadDate") or "", reverse=True)
+        rows = []
+        for a in dead:
+            lf = lifetime(db, a)
+            rows.append([a["id"], a.get("name"), a.get("category"), a.get("purchaseDate"), a.get("deadDate"), lf["aliveDays"],
+                         lf["alive"], lf["cost"], lf["repairs"], lf["repairCost"], lf["totalCost"], lf["costPerMonth"],
+                         lf["usagePct"], ", ".join(lf["employees"]), a.get("deadReason"), a.get("deadBy")])
+    elif kind == "requests":
+        cols = [col("id", "Request"), col("kind", "Kind"), col("product", "Product"), col("category", "Category"),
+                col("qty", "Quantity", "number"), col("requestedBy", "Requested by"), col("requestedOn", "Requested on", "date"),
+                col("status", "Status"), col("decidedBy", "Decided by"), col("decidedOn", "Decided on", "date"),
+                col("note", "Note"), col("result", "Product IDs")]
+        rows = [[q.get("id"), "Bulk" if q.get("kind") == "bulk" else "Single", q.get("payload", {}).get("name"),
+                 q.get("payload", {}).get("category"), num(q.get("payload", {}).get("quantity")) or 1, q.get("requestedBy"),
+                 q.get("requestedOn"), q.get("status"), q.get("decidedBy"), q.get("decidedOn"), q.get("note"), q.get("result")]
+                for q in reversed(db["requests"])]
+    else:
+        raise ApiError("Unknown report", 404)
+    rows = [["" if v is None else v for v in row] for row in rows]
+    return {"name": kind, "title": REPORT_NAMES[kind], "description": next(d for k, _, d in REPORTS if k == kind),
+            "columns": cols, "rows": rows}
+
+
+def report_list(db):
+    return [{"name": k, "title": t, "description": d, "count": len(build_report(db, k)["rows"])} for k, t, d in REPORTS]
+
+
+def xlsx_col(i):
+    name = ""
+    i += 1
+    while i:
+        i, rem = divmod(i - 1, 26)
+        name = chr(65 + rem) + name
+    return name
+
+
+def xlsx_bytes(reports):
+    """A real .xlsx workbook (one sheet per report) built with the standard library only."""
+    styles = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+              '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+              '<numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;₹&quot;#,##0.00"/>'
+              '<numFmt numFmtId="165" formatCode="0&quot;%&quot;"/></numFmts>'
+              '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font>'
+              '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+              '<font><b/><sz val="14"/><name val="Calibri"/></font></fonts>'
+              '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+              '<fill><patternFill patternType="solid"><fgColor rgb="FF2D79DF"/><bgColor indexed="64"/></patternFill></fill></fills>'
+              '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+              '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+              '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+              '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+              '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+              '<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+              '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+              '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+              '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
+    style_of = {"money": 2, "number": 3, "pct": 4}
+    used, sheets = set(), []
+    for rep in reports:
+        title = re.sub(r"[\[\]:*?/\\]", " ", rep["title"])[:31] or "Sheet"
+        base, n = title, 2
+        while title.lower() in used:
+            title = (base[:28] + " " + str(n)); n += 1
+        used.add(title.lower())
+        cols, rows = rep["columns"], rep["rows"]
+
+        def cell(ref, v, typ, header=False):
+            if header:
+                return '<c r="%s" t="inlineStr" s="1"><is><t>%s</t></is></c>' % (ref, xml_escape(str(v)))
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and typ in style_of:
+                return '<c r="%s" s="%d"><v>%s</v></c>' % (ref, style_of[typ], repr(float(v)) if isinstance(v, float) else v)
+            if v == "" or v is None:
+                return ""
+            text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(v))
+            return '<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>' % (ref, xml_escape(text))
+        xml_rows = ['<row r="1">' + "".join(cell(xlsx_col(i) + "1", c["label"], "", True) for i, c in enumerate(cols)) + "</row>"]
+        for ri, row in enumerate(rows, start=2):
+            xml_rows.append('<row r="%d">' % ri + "".join(cell(xlsx_col(i) + str(ri), v, cols[i]["type"]) for i, v in enumerate(row)) + "</row>")
+        widths = []
+        for i, c in enumerate(cols):
+            w = max([len(c["label"])] + [len(str(r_[i])) for r_ in rows[:500]]) + 3
+            widths.append('<col min="%d" max="%d" width="%d" customWidth="1"/>' % (i + 1, i + 1, min(max(w, 9), 60)))
+        last = xlsx_col(max(len(cols) - 1, 0)) + str(max(len(rows) + 1, 1))
+        sheets.append((title, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                       '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+                       '</sheetView></sheetViews><cols>%s</cols><sheetData>%s</sheetData><autoFilter ref="A1:%s"/></worksheet>'
+                       % ("".join(widths), "".join(xml_rows), last)))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml",
+                   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                   '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                   '<Default Extension="xml" ContentType="application/xml"/>'
+                   '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                   '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+                   + "".join('<Override PartName="/xl/worksheets/sheet%d.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' % (i + 1)
+                             for i in range(len(sheets))) + '</Types>')
+        z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                   '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+                   '</Relationships>')
+        z.writestr("xl/workbook.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                   '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                   'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+                   + "".join('<sheet name="%s" sheetId="%d" r:id="rId%d"/>' % (xml_escape(t, {'"': "&quot;"}), i + 1, i + 1)
+                             for i, (t, _) in enumerate(sheets)) + '</sheets><definedNames>'
+                   + "".join('<definedName name="_xlnm._FilterDatabase" localSheetId="%d" hidden="1">\'%s\'!$A$1:$%s$%d</definedName>'
+                             % (i, xml_escape(t).replace("'", "''"), xlsx_col(max(len(rep["columns"]) - 1, 0)), max(len(rep["rows"]) + 1, 1))
+                             for i, ((t, _), rep) in enumerate(zip(sheets, reports))) + '</definedNames></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                   '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   + "".join('<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet%d.xml"/>' % (i + 1, i + 1)
+                             for i in range(len(sheets)))
+                   + '<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' % (len(sheets) + 1)
+                   + '</Relationships>')
+        z.writestr("xl/styles.xml", styles)
+        for i, (_, xml) in enumerate(sheets):
+            z.writestr("xl/worksheets/sheet%d.xml" % (i + 1), xml)
+    return buf.getvalue()
+
+
+def report_xlsx(db, name, qs):
+    if name == "all":
+        reps = [build_report(db, k) for k, _, _ in REPORTS if k != "stock"]
+        return "assetdesk-all-reports-%s.xlsx" % today(), xlsx_bytes(reps)
+    rep = build_report(db, name, qs)
+    return "assetdesk-%s-%s.xlsx" % (name, today()), xlsx_bytes([rep])
 
 
 # ----------------------------------------------------------------- bulk delete (Settings > Delete data)
@@ -1630,7 +1832,8 @@ class Handler(BaseHTTPRequestHandler):
                     me = user_for_token(token)
                     if not me:
                         raise ApiError("Please log in", 401)
-                    if parts[0] in ADMIN_ONLY and me["role"] != "admin":
+                    staff_report = parts[0] == "reports" and len(parts) == 2 and parts[1].replace(".xlsx", "") in STAFF_REPORTS
+                    if parts[0] in ADMIN_ONLY and me["role"] != "admin" and not staff_report:
                         raise ApiError("Only an admin can do that", 403)
                     if method == "DELETE" and parts[0] == "products" and me["role"] != "admin":
                         raise ApiError("Only an admin can delete products", 403)
@@ -1645,10 +1848,15 @@ class Handler(BaseHTTPRequestHandler):
                         raw = upload_file(parts[1])
                         return self.send(200, raw, UPLOAD_TYPES.get(os.path.splitext(parts[1])[1], "application/octet-stream"),
                                          {"Content-Disposition": "inline"})
-                    if method == "GET" and parts[0] == "export" and len(parts) == 2:
-                        name, text = export_csv(load_db(), parts[1].replace(".csv", ""), qs)
-                        return self.send(200, text, "text/csv; charset=utf-8",
-                                         {"Content-Disposition": 'attachment; filename="%s"' % name})
+                    if method == "GET" and parts[0] == "reports":
+                        db_ = load_db()
+                        if len(parts) == 1:
+                            return self.send(200, {"ok": True, "reports": report_list(db_)})
+                        if parts[1].endswith(".xlsx"):
+                            name, data = report_xlsx(db_, parts[1][:-5], qs)
+                            return self.send(200, data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                             {"Content-Disposition": 'attachment; filename="%s"' % name})
+                        return self.send(200, dict(build_report(db_, parts[1], qs), ok=True))
                     if method == "GET" and parts == ["backup"]:
                         return self.send(200, json.dumps(load_db(), indent=2, ensure_ascii=False), "application/json; charset=utf-8",
                                          {"Content-Disposition": 'attachment; filename="assetdesk-backup.json"'})

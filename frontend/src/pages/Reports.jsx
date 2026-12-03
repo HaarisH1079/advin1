@@ -1,18 +1,60 @@
-import { PageHead } from '../components/ui';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../api';
+import { Empty, PageHead } from '../components/ui';
+import { money } from '../utils';
 
-import { STATUSES } from '../utils';
+// one cell, formatted by its column type (the Excel file gets the same values with Excel number formats)
+function show(v, type) {
+  if (v === '' || v === null || v === undefined) return '';
+  if (type === 'money') return money(v);
+  if (type === 'pct') return v + '%';
+  if (type === 'number') return Number(v).toLocaleString('en-IN');
+  return String(v);
+}
 
 export function Reports({ ctx }) {
-  const { stats } = ctx.state;
-  const cards = [['assets', 'Complete Asset Register', 'All hardware with asset ID, serial number, category, purchase details, location, assignment and status.', true],
-    ['assignments', 'Employee Allocation Report', 'Shows every asset currently assigned to an employee, department and office location.'],
-    ['maintenance', 'Maintenance Report', 'Repair history, service vendor, cost, issue description and resolution status.'],
-    ['transactions', 'Stock Transaction Report', 'Purchase entries, receipts, returns and adjustments with reference numbers.']];
+  const [list, setList] = useState([]);
+  const [name, setName] = useState('summary');
+  const [rep, setRep] = useState(null);
+  const [q, setQ] = useState('');
+  const version = ctx.state.stats ? JSON.stringify(ctx.state.stats) : ''; // reload the report when the data changes
+
+  useEffect(() => { api('GET', 'reports').then(d => setList(d.reports)).catch(e => ctx.toast(e.message)); }, [version]);
+  useEffect(() => { api('GET', 'reports/' + name).then(setRep).catch(e => ctx.toast(e.message)); }, [name, version]);
+
+  const rows = useMemo(() => {
+    if (!rep) return [];
+    const t = q.trim().toLowerCase();
+    return t ? rep.rows.filter(r => r.some(v => String(v ?? '').toLowerCase().includes(t))) : rep.rows;
+  }, [rep, q]);
+  const totals = useMemo(() => rep ? rep.columns.map((c, i) => c.type === 'money' || c.type === 'number'
+    ? rows.reduce((s, r) => s + (Number(r[i]) || 0), 0) : null) : [], [rep, rows]);
+  const showTotals = rep && rows.length > 1 && totals.some(t => t !== null);
+  const isNum = c => c.type !== 'text' && c.type !== 'date';
+
   return <>
-    <PageHead eyebrow="Insights" title="Reports & Export" text="Download useful inventory registers for audits and office administration." />
-    <div className="report-grid">{cards.map(([k, t, d, p]) => <div className="report-card" key={k}><h3>{t}</h3><p>{d}</p><a className={'btn' + (p ? ' primary' : '')} href={'/api/export/' + k + '.csv'}>↓ Download CSV</a></div>)}</div>
-    <div className="panel" style={{ marginTop: 16 }}><div className="panel-head"><h3>Inventory summary by category</h3><small>Live count</small></div>
-      <div className="table-wrap"><table><thead><tr><th>Category</th><th>Type</th><th>Total units</th><th>Working</th><th>Not working</th>{STATUSES.map(s => <th key={s}>{s}</th>)}</tr></thead>
-        <tbody>{stats.categorySummary.map(r => <tr key={r.category}><td>{r.category}</td><td>{r.type}</td><td>{r.total}</td><td>{r.working}</td><td>{r.notWorking}</td>{STATUSES.map(s => <td key={s}>{r[s]}</td>)}</tr>)}</tbody></table></div></div>
+    <PageHead eyebrow="Insights" title="Reports" text="Open any report on screen, search it, and export it to Excel (.xlsx).">
+      <a className="btn primary" href="/api/reports/all.xlsx">⇩ Export all to Excel</a>
+    </PageHead>
+    <div className="panel">
+      <div className="tabs report-tabs">{list.map(r => <button key={r.name} className={'tab' + (r.name === name ? ' active' : '')}
+        onClick={() => { setName(r.name); setQ(''); }}>{r.title}<span>{r.count}</span></button>)}</div>
+      {rep && <div className="report-bar">
+        <div><h3>{rep.title}</h3><p>{rep.description}</p></div>
+        <div className="report-actions">
+          <div className="search"><input placeholder="Search this report..." value={q} onChange={e => setQ(e.target.value)} /></div>
+          <a className="btn primary" href={'/api/reports/' + rep.name + '.xlsx'}>⇩ Export to Excel</a>
+        </div>
+      </div>}
+      <div className="table-wrap report-table"><table>
+        {rep && <thead><tr>{rep.columns.map(c => <th key={c.key} className={isNum(c) ? 'num' : ''}>{c.label}</th>)}</tr></thead>}
+        <tbody>{!rep ? <Empty cols={1} text="Loading report..." />
+          : rows.length ? rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={isNum(rep.columns[j]) ? 'num' : ''}>{show(v, rep.columns[j].type)}</td>)}</tr>)
+            : <Empty cols={rep.columns.length} text={q ? 'Nothing matches your search.' : 'This report has no rows yet.'} />}</tbody>
+        {showTotals && <tfoot><tr>{totals.map((t, j) => <td key={j} className={t !== null ? 'num' : ''}>
+          {j === 0 && t === null ? 'Total' : t === null ? '' : show(t, rep.columns[j].type)}</td>)}</tr></tfoot>}
+      </table></div>
+      {rep && <div className="report-foot">Showing {rows.length} of {rep.rows.length} rows{q ? '. The search only filters the screen; the Excel file has every row.' : ''}</div>}
+    </div>
   </>;
 }

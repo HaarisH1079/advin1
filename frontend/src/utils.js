@@ -40,11 +40,3 @@ export function trashTotals(list, life) {
 }
 
 export const spanText = d => { const y = Math.floor(d / 365), m = Math.floor((d % 365) / 30), r = d % 365 % 30; return [y ? y + ' yr' : '', m ? m + ' mo' : '', r && !y ? r + ' d' : ''].filter(Boolean).join(' ') || '0 d'; };
-
-export function downloadTrashCsv(list, life) {
-  const head = ['ID', 'Product', 'Type', 'Brand', 'Model', 'Serial', 'Purchase date', 'Dead on', 'Alive (days)', 'Alive', 'Purchase cost', 'Repairs', 'Repair cost', 'Total cost', 'Cost per month', 'Days with employees', 'Days at locations', 'Days in Inventory', 'Usage %', 'Used by', 'Reason', 'Marked dead by'];
-  const rows = list.map(a => { const l = life[a.id] || { days: {} }; return [a.id, a.name, a.category, a.brand, a.model, a.serial, a.purchaseDate, a.deadDate, l.aliveDays, l.alive, l.cost, l.repairs, l.repairCost, l.totalCost, l.costPerMonth, l.days.employee, l.days.location, l.days.inventory, l.usagePct, (l.employees || []).join('; '), a.deadReason, a.deadBy]; });
-  const csv = '\ufeff' + [head, ...rows].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a'); link.href = url; link.download = 'dead-stock-report.csv'; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

@@ -4,7 +4,7 @@ import { enc } from '../api';
 import { DropZone } from './dragdrop';
 import { AssetName, Empty, Field, Modal } from './ui';
 
-import { downloadTrashCsv, money, muted, pct, place, spanText, trashTotals } from '../utils';
+import { money, muted, pct, place, spanText, trashTotals } from '../utils';
 
 export function TrashModal({ ctx, ids }) {
   const { db } = ctx.state;
@@ -101,7 +101,7 @@ export function TrashTab({ ctx, dead, all }) {
       <div><small>Purchase value</small><b>{money(t.cost)}</b></div>
       <div><small>Repairs spent</small><b>{money(t.repair)}</b></div>
       <div><small>Average usage</small><b>{t.usage}%</b></div>
-      <div className="trash-actions"><button className="btn" disabled={!all.length} onClick={() => downloadTrashCsv(list, life)}>⇩ CSV</button><button className="btn primary" disabled={!all.length} onClick={() => ctx.open(<TrashReport ctx={ctx} list={list} />)}>▤ Report</button></div>
+      <div className="trash-actions"><a className="btn" href="/api/reports/trash.xlsx">⇩ Excel</a><button className="btn primary" disabled={!all.length} onClick={() => ctx.open(<TrashReport ctx={ctx} list={list} />)}>▤ Report</button></div>
     </div>
     <div className="table-wrap"><table><thead><tr><th>Product</th><th>Purchased</th><th>Dead on</th><th>Alive</th><th>Cost</th><th>Repairs</th><th>Usage</th><th>Reason</th><th>Actions</th></tr></thead>
       <tbody>{list.length ? list.map(a => { const l = life[a.id] || { days: {} }; return <tr key={a.id}>

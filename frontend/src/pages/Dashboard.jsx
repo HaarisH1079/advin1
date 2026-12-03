@@ -8,7 +8,7 @@ export function Dashboard({ ctx }) {
   return <>
     {ctx.isAdmin && ctx.pendingRequests > 0 && <div className="notice req-notice" onClick={() => ctx.go('requests')}>✉ {ctx.pendingRequests} product request{ctx.pendingRequests === 1 ? '' : 's'} from staff waiting for your approval. <b>Review →</b></div>}
     <PageHead eyebrow="Overview" title="Inventory Dashboard" text="Track your office hardware, assignments and asset health in one place.">
-      {ctx.isAdmin && <a className="btn" href="/api/export/assets.csv">↓ Export CSV</a>}<button className="btn primary" onClick={() => ctx.open(<ProductModal ctx={ctx} />)}>＋ Add Product</button>
+      {ctx.isAdmin && <a className="btn" href="/api/reports/assets.xlsx">⇩ Export Excel</a>}<button className="btn primary" onClick={() => ctx.open(<ProductModal ctx={ctx} />)}>＋ Add Product</button>
     </PageHead>
     <div className="stats" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
       <Stat color="blue" title="Total assets" icon="▣" value={stats.total} foot={stats.assets + ' assets · ' + stats.components + ' components'} />

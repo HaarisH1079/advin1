@@ -16,7 +16,7 @@ export function Inventory({ ctx }) {
   const del = x => { if (confirm('Delete this product? This cannot be undone.')) ctx.run('DELETE', 'products/' + enc(x.id)); };
   return <>
     <PageHead eyebrow="Hardware register" title="Inventory Register" text="All products: not assigned (waiting in Inventory) on top, assigned / in use below. Newest first in each group.">
-      {ctx.isAdmin && <a className="btn" href="/api/export/assets.csv">↓ Export</a>}<button className="btn primary" onClick={() => ctx.open(<ProductModal ctx={ctx} />)}>＋ Add Product</button>
+      {ctx.isAdmin && <a className="btn" href="/api/reports/assets.xlsx">⇩ Export Excel</a>}<button className="btn primary" onClick={() => ctx.open(<ProductModal ctx={ctx} />)}>＋ Add Product</button>
     </PageHead>
     <div className="panel"><div className="toolbar"><div className="filters">
       <div className="search"><input placeholder="Search name, ID, serial..." value={q} onChange={e => setQ(e.target.value)} /></div>

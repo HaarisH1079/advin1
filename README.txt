@@ -1,4 +1,4 @@
-ASSETDESK v2.6 — Python backend + React app (Vite)
+ASSETDESK v2.7 — Python backend + React app (Vite)
 
 RUN (no Node.js needed: the React app is already built into static/)
 1. Install Python 3.8 or newer (see requirements.txt).
@@ -22,10 +22,17 @@ LOGIN (created on first run; change them in Settings > Users & logins)
 TRASH (Assignments & Shifts > Trash tab)
    Drag products or the basket onto Trash to mark them dead (with a reason and date). The list shows how long
    each product lived, its purchase and repair cost and how much of its life it was in use. "Life report" prints
-   one product's full lifetime report; "Report" prints all dead stock; "CSV" downloads it. Admins can restore.
+   one product's full lifetime report; "Report" prints all dead stock; "Excel" downloads it (.xlsx). Admins can restore.
 
 Every assignment, shift, stock transaction, maintenance record and product added stores the name of
-the user who made it, shown as "by ..." in the logs and in the CSV reports.
+the user who made it, shown as "by ..." in the logs and in the reports.
+
+REPORTS (Manage > Reports, admin)
+   One tab per report: Inventory summary, Asset register, Employee allocation, Products by location,
+   Maintenance, Stock transactions, Movement history, Stock log, Dead stock, Product requests.
+   Each opens as a table on screen (search box, totals row). "Export to Excel" downloads that report as .xlsx;
+   "Export all to Excel" downloads one workbook with a sheet per report. Dashboard, Inventory, Stock
+   Transactions (with the current filters) and Trash also have an Excel button. Staff can export Trash and the stock log.
 
 MONGODB ATLAS (optional locally, required on Vercel)
 1. pip install -r requirements.txt          (installs pymongo)
@@ -34,7 +41,9 @@ MONGODB ATLAS (optional locally, required on Vercel)
 3. python server.py   ->  it prints "Data is stored in: MongoDB Atlas (database 'assetdesk')".
 On the first start the server copies your current data/data.json, logins and data/uploads files into Atlas.
 Atlas collections: assets, people, systems, movements, transactions, maintenance, requests, users, settings,
-and invoice files in GridFS (invoices.files + invoices.chunks). Leave the example MONGODB_URI in .env to use local files.
+and invoice_files: each invoice (PDF / image) is one document holding the file itself as BSON binary data
+("data"), with its name, contentType, size, uploadedBy and uploadedOn. Files saved in GridFS by v2.4-2.6 still open
+and are copied into invoice_files on the next start. Leave the example MONGODB_URI in .env to use local files.
 .env holds your database password: it is in .gitignore, so it is never pushed to GitHub.
 
 VERCEL
@@ -43,7 +52,7 @@ build), add MONGODB_URI, MONGODB_DB and SECRET_KEY under Settings > Environment 
 Atlas > Network Access. Invoice files are limited to 3 MB on Vercel. Full steps: see the guide in the thread.
 
 FILES
-server.py                Backend: login, roles, all rules, IDs, statuses, assignments, repairs, validation, reports, CSV, uploads.
+server.py                Backend: login, roles, all rules, IDs, statuses, assignments, repairs, validation, reports, Excel (.xlsx) export, uploads.
 requirements.txt         Python dependencies (pymongo, only needed for MongoDB Atlas).
 .env                     Your settings: MONGODB_URI, MONGODB_DB, SECRET_KEY (private, not pushed to GitHub).
 .env.example             The same file with example values, safe to share.
@@ -60,7 +69,7 @@ frontend/                React source code (Vite project):
   src/main.jsx           Starts React.
   src/App.jsx            App shell: login check, sidebar menu, pages, basket, modals.
   src/api.js             Calls to the Python backend (/api/...).
-  src/utils.js           Shared helpers (money, dates, icons, drag & drop, dead-stock maths, CSV).
+  src/utils.js           Shared helpers (money, dates, icons, drag & drop, dead-stock maths).
   src/style.css          Styling.
   src/components/        ui.jsx (buttons, tags, modal, form fields), modals.jsx (all forms),
                          devices.jsx, dragdrop.jsx (basket, drop zones, lab systems), trash.jsx (Trash + reports)
