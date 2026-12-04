@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { enc } from '../api';
 import { NameModal, ProductModal } from '../components/modals';
-import { Empty, PageHead } from '../components/ui';
+import { Empty, FileLink, PageHead } from '../components/ui';
 import { iconFor, money, muted } from '../utils';
 
 export function Requests({ ctx }) {
@@ -20,7 +20,7 @@ export function Requests({ ctx }) {
       <div className="table-wrap"><table><thead><tr><th>Request</th><th>Product</th><th>Type</th><th>Requested by</th><th>Status</th><th>Decision</th><th>Actions</th></tr></thead>
         <tbody>{list.length ? list.map(r => { const pl = r.payload || {}; const qty = r.kind === 'bulk' ? Number(pl.quantity) || 0 : 1;
           return <tr key={r.id}><td><b>{r.id}</b><small style={muted}>{r.requestedOn}</small></td>
-            <td><div className="asset-name"><div className="asset-icon">{iconFor(pl.category)}</div><div><strong>{pl.name}</strong><small>{[pl.brand, pl.model].filter(Boolean).join(' · ') || '—'}{pl.invoiceFile ? ' · 📎 invoice' : ''}</small></div></div></td>
+            <td><div className="asset-name"><div className="asset-icon">{iconFor(pl.category)}</div><div><strong>{pl.name}</strong><small>{[pl.brand, pl.model].filter(Boolean).join(' · ') || '—'}</small>{pl.invoiceFile && <FileLink f={pl.invoiceFile} />}</div></div></td>
             <td>{qty > 1 ? qty + ' × ' : ''}{pl.category}<small style={muted}>{pl.pcat === 'COMPONENT' ? 'Component' : 'Asset'}{pl.purchaseCost ? ' · ' + money(pl.purchaseCost) + (qty > 1 ? ' each' : '') : ''}</small></td>
             <td>{r.requestedBy}</td><td>{tag(r.status)}</td>
             <td style={{ whiteSpace: 'normal', maxWidth: 260 }}>{r.decidedBy ? <>{r.status} by <b>{r.decidedBy}</b> · {r.decidedOn}</> : '—'}{r.result && <small style={muted}>Added: {r.result}</small>}{r.note && <small style={muted}>“{r.note}”</small>}</td>

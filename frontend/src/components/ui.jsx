@@ -9,7 +9,22 @@ export function Switch({ on, onChange, disabled, labels = ['Working', 'Not worki
 
 export const By = ({ name }) => name ? <span className="by">by {name}</span> : null;
 
-export function FileLink({ f }) { return f ? <a className="file-link" href={'/api/uploads/' + f.id} target="_blank" rel="noopener noreferrer" title={'Open ' + f.name}>📎 {f.name}</a> : null; }
+// invoice file: a "View invoice" button that shows the file (image or PDF) in a popup
+export function FileLink({ f }) {
+  const [open, setOpen] = useState(false);
+  if (!f) return null;
+  const url = '/api/uploads/' + f.id, isPdf = /\.pdf$/i.test(f.id);
+  return <>
+    <button type="button" className="file-link" title={f.name} onClick={e => { e.stopPropagation(); setOpen(true); }}>👁 View invoice</button>
+    {open && <div className="invoice-view" onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) setOpen(false); }}>
+      <div className="invoice-box">
+        <div className="invoice-head"><b>📎 {f.name}</b><span><a className="btn" href={url} target="_blank" rel="noopener noreferrer">Open in new tab</a>
+          <button type="button" className="btn" onClick={() => setOpen(false)}>× Close</button></span></div>
+        {isPdf ? <iframe title={f.name} src={url} /> : <img src={url} alt={f.name} />}
+      </div>
+    </div>}
+  </>;
+}
 
 export function StatusTag({ s }) { const cls = { Available: 'available', Live: 'live', Assigned: 'assigned', Repair: 'repair', Dead: 'retired' }[s] || 'retired'; return <span className={'tag ' + cls}>{s}</span>; }
 

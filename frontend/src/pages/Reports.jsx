@@ -36,9 +36,11 @@ export function Reports({ ctx }) {
     <PageHead eyebrow="Insights" title="Reports" text="Open any report on screen, search it, and export it to Excel (.xlsx).">
       <a className="btn primary" href="/api/reports/all.xlsx">⇩ Export all to Excel</a>
     </PageHead>
-    <div className="panel">
-      <div className="tabs report-tabs">{list.map(r => <button key={r.name} className={'tab' + (r.name === name ? ' active' : '')}
-        onClick={() => { setName(r.name); setQ(''); }}>{r.title}<span>{r.count}</span></button>)}</div>
+    <div className="report-grid report-pick">{list.map(r => <button type="button" key={r.name} className={'report-card' + (r.name === name ? ' active' : '')}
+      onClick={() => { setName(r.name); setQ(''); }}>
+      <h3>{r.title}<span>{r.count}</span></h3><p>{r.description}</p>
+      <em>{r.name === name ? '✓ Showing below' : 'View report ›'}</em></button>)}</div>
+    <div className="panel" style={{ marginTop: 16 }}>
       {rep && <div className="report-bar">
         <div><h3>{rep.title}</h3><p>{rep.description}</p></div>
         <div className="report-actions">

@@ -97,7 +97,6 @@ a.btn{text-decoration:none}
   .usage-bar span,.rep-kpis,.dot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 /* Reports tab */
-.report-tabs{padding-top:6px}
 .report-bar{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;padding:14px 19px;border-bottom:1px solid var(--line)}
 .report-bar h3{font-size:14px;margin:0 0 4px}.report-bar p{font-size:11px;color:var(--muted);margin:0}
 .report-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -105,3 +104,16 @@ a.btn{text-decoration:none}
 .report-table th.num,.report-table td.num{text-align:right;white-space:nowrap}
 .report-table tfoot td{font-weight:700;background:#f6f8fb;border-top:2px solid var(--line);position:sticky;bottom:0}
 .report-foot{padding:10px 19px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
+.report-pick{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.report-pick .report-card{text-align:left;cursor:pointer;font:inherit;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
+.report-pick .report-card:hover{border-color:var(--blue);box-shadow:0 6px 18px #2d79df1f}
+.report-pick .report-card.active{border-color:var(--blue);background:#f3f8ff;box-shadow:0 0 0 2px #2d79df33}
+.report-pick .report-card h3{display:flex;justify-content:space-between;gap:8px}.report-pick .report-card h3 span{background:#eef2f8;border-radius:20px;padding:2px 8px;font-size:10px;color:var(--muted)}
+.report-pick .report-card p{flex:1}.report-pick .report-card em{font-style:normal;font-size:11px;font-weight:650;color:var(--blue)}
+button.file-link{border:1px solid #cfe0fb;background:#f3f8ff;border-radius:6px;padding:3px 8px;cursor:pointer;font-weight:600;display:inline-block;margin-left:6px}
+button.file-link:hover{background:#e3efff}
+.invoice-view{position:fixed;inset:0;background:#0d1b2cb0;display:flex;align-items:center;justify-content:center;padding:20px;z-index:60;cursor:default}
+.invoice-box{background:white;border-radius:12px;width:min(900px,100%);height:min(88vh,1000px);display:flex;flex-direction:column;overflow:hidden;text-align:left}
+.invoice-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.invoice-head span{display:flex;gap:8px}.invoice-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.invoice-box iframe{flex:1;border:0;width:100%}.invoice-box img{flex:1;min-height:0;object-fit:contain;max-width:100%;padding:12px;background:#f6f8fb}
