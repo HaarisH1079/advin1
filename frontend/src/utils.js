@@ -10,8 +10,6 @@ export const muted = { display: 'block', color: '#98a3b3', marginTop: 3 };
 
 export function daysTo(d) { if (!d) return null; const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(d + 'T00:00:00') - t) / 86400000); }
 
-export function addYear(d) { const x = new Date(d + 'T00:00:00'); x.setFullYear(x.getFullYear() + 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
-
 export const TX_TYPES = ['Purchase / Stock In', 'Return to Store', 'Stock Adjustment', 'Stock Out'];
 
 export const WIPE = [['employees', 'Employees', 'Removes every employee. Their products stay where they are and become unassigned.'],

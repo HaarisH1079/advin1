@@ -104,7 +104,7 @@ a.btn{text-decoration:none}
 .report-table th.num,.report-table td.num{text-align:right;white-space:nowrap}
 .report-table tfoot td{font-weight:700;background:#f6f8fb;border-top:2px solid var(--line);position:sticky;bottom:0}
 .report-foot{padding:10px 19px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
-.report-pick{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.report-pick{grid-template-columns:repeat(2,1fr)}
 .report-pick .report-card{text-align:left;cursor:pointer;font:inherit;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
 .report-pick .report-card:hover{border-color:var(--blue);box-shadow:0 6px 18px #2d79df1f}
 .report-pick .report-card.active{border-color:var(--blue);background:#f3f8ff;box-shadow:0 0 0 2px #2d79df33}
@@ -117,3 +117,10 @@ button.file-link:hover{background:#e3efff}
 .invoice-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px}
 .invoice-head span{display:flex;gap:8px}.invoice-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .invoice-box iframe{flex:1;border:0;width:100%}.invoice-box img{flex:1;min-height:0;object-fit:contain;max-width:100%;padding:12px;background:#f6f8fb}
+.year-step{display:flex;align-items:center;gap:8px}.year-step b{flex:1;text-align:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;background:#f6f8fb}
+.year-step .btn{min-width:48px;justify-content:center;font-weight:700}
+.report-more{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.report-more small{color:var(--muted);font-weight:650;margin-right:2px}
+.chip-btn{border:1px solid var(--line);background:white;border-radius:20px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;color:#3a4a60;cursor:pointer}
+.chip-btn span{background:#eef2f8;border-radius:20px;padding:1px 7px;font-size:10px;margin-left:4px;color:var(--muted)}
+.chip-btn:hover{border-color:var(--blue)}.chip-btn.active{border-color:var(--blue);background:#f3f8ff;color:var(--blue)}
+@media(max-width:700px){.report-pick{grid-template-columns:1fr}}

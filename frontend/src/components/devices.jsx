@@ -10,7 +10,7 @@ export function AssignBtn({ a, ctx }) {
 export function DeviceTable({ ctx, list, withSys, withEmp }) {
   const sysOf = id => ctx.state.db.systems.find(s => s.assetIds.includes(id));
   return <div className="table-wrap"><table><thead><tr><th>Device</th><th>Asset ID</th><th>Category</th><th>Serial number</th><th>Status</th><th>Condition</th><th>Warranty</th><th>Location</th>{withSys && <th>System</th>}{withEmp && <th>Assigned to</th>}<th>Actions</th></tr></thead>
-    <tbody>{list.length ? list.map(x => <tr key={x.id}><td><AssetName a={x} /></td><td>{x.id}</td><td>{x.category}</td><td>{x.serial || '—'}</td><td><StatusTag s={x.status} /></td><td><CondTag c={x.condition} /></td><td><Warranty d={x.warranty} /></td><td>{x.location}</td>
+    <tbody>{list.length ? list.map(x => <tr key={x.id}><td><AssetName a={x} /></td><td>{x.id}</td><td>{x.category}</td><td>{x.serial || '—'}</td><td><StatusTag s={x.status} /></td><td><CondTag c={x.condition} /></td><td><Warranty a={x} /></td><td>{x.location}</td>
       {withSys && <td>{sysOf(x.id)?.name || '—'}</td>}{withEmp && <td>{x.employee || '—'}</td>}
       <td><div className="row-actions"><button className="btn" onClick={() => ctx.open(<ProductModal ctx={ctx} id={x.id} />)}>✎ Edit</button><button className="icon-btn" title="Assign / shift" onClick={() => ctx.open(<AssignModal ctx={ctx} id={x.id} />)}>⇄</button></div></td></tr>)
       : <Empty cols={9 + (withSys ? 1 : 0) + (withEmp ? 1 : 0)} text="No devices registered." />}</tbody></table></div>;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { enc } from '../api';
 
 import { DropZone } from './dragdrop';
-import { AssetName, Empty, Field, Modal } from './ui';
+import { AssetName, Empty, Field, Modal, yearsText } from './ui';
 
 import { money, muted, pct, place, spanText, trashTotals } from '../utils';
 
@@ -55,7 +55,7 @@ export function LifeReport({ ctx, id }) {
         {row('Used by', l.employees.length ? l.employees.join(', ') : 'Never assigned to an employee')}
         {row('Movements', l.moves)}
         {row('Purchased', (a.purchaseDate || '—') + (a.invoice ? ' · Invoice ' + a.invoice : ''))}
-        {row('Warranty', a.warranty ? a.warranty + (l.warrantyLeft ? ' (still under warranty when it died)' : ' (expired)') : '—')}
+        {row('Warranty', a.warrantyYears ? yearsText(a.warrantyYears) + (l.warrantyLeft ? ' (still under warranty when it died)' : ' (expired before it died)') : '—')}
         {row('Marked dead', (a.deadDate || '—') + (a.deadBy ? ' by ' + a.deadBy : ''))}
         {row('Reason', a.deadReason || '—')}
       </tbody></table>

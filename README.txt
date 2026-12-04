@@ -27,8 +27,14 @@ TRASH (Assignments & Shifts > Trash tab)
 Every assignment, shift, stock transaction, maintenance record and product added stores the name of
 the user who made it, shown as "by ..." in the logs and in the reports.
 
+WARRANTY
+   In Add / Edit Product the warranty is a number of years (−1 / +1 buttons, 0-20), starting on the purchase
+   date. No end date is typed or shown; lists show e.g. "2 yrs" with Active / Ends in N d / Expired.
+   Older data with an end date is turned into years automatically.
+
 REPORTS (Manage > Reports, admin)
-   One tab per report: Inventory summary, Asset register, Employee allocation, Products by location,
+   Four main report cards (Asset register, Employee allocation, Maintenance, Stock transactions) and a
+   "More reports" row. Click one and it shows below. Reports: Inventory summary, Asset register, Employee allocation, Products by location,
    Maintenance, Stock transactions, Movement history, Stock log, Dead stock, Product requests.
    Each opens as a table on screen (search box, totals row). "Export to Excel" downloads that report as .xlsx;
    "Export all to Excel" downloads one workbook with a sheet per report. Dashboard, Inventory, Stock

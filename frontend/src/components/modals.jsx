@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, enc } from '../api';
 import { Field, FileLink, Modal, Switch, useForm } from './ui';
 
-import { STATUSES, TX_TYPES, WIPE, addYear } from '../utils';
+import { STATUSES, TX_TYPES, WIPE } from '../utils';
 
 export function ProductModal({ ctx, id }) {
   const { db, nextIds, store } = ctx.state;
@@ -14,13 +14,15 @@ export function ProductModal({ ctx, id }) {
   const typesFor = pc => { const want = pc === 'COMPONENT' ? 'Component' : 'Asset'; const l = db.categories.filter(c => ct(c) === want); if (x.category && !l.includes(x.category) && ct(x.category) === want) l.push(x.category); return l; };
   const [f, setF, bind] = useForm({
     id: x.id || nextIds[pcat], category: x.category || typesFor(pcat)[0] || '', name: x.name, brand: x.brand, model: x.model, serial: x.serial,
-    purchaseDate: x.purchaseDate, purchaseCost: x.purchaseCost || '', vendor: x.vendor, invoice: x.invoice, warranty: x.warranty, notes: x.notes,
+    purchaseDate: x.purchaseDate, purchaseCost: x.purchaseCost || '', vendor: x.vendor, invoice: x.invoice, warrantyYears: Number(x.warrantyYears) || 0, notes: x.notes,
     location: x.location || store, status: x.status || 'Available', condition: x.condition || 'Working', employee: x.employee || '',
     quantity: 10, serials: '', invoiceFile: x.invoiceFile || null,
   });
   const [uploading, setUploading] = useState(false);
   const changeCat = pc => { setPcat(pc); setF(o => ({ ...o, category: typesFor(pc)[0] || '', id: editing ? o.id : nextIds[pc] })); };
-  const plusYear = () => { const base = f.warranty || f.purchaseDate; if (!base) return ctx.toast('Enter the purchase date first'); setF(o => ({ ...o, warranty: addYear(base) })); };
+  // warranty is a number of years counted from the purchase date (no end date to type)
+  const stepYears = d => { if (d > 0 && !f.purchaseDate) return ctx.toast('Enter the purchase date first: the warranty starts from it');
+    setF(o => ({ ...o, warrantyYears: Math.min(20, Math.max(0, (Number(o.warrantyYears) || 0) + d)) })); };
   const upload = e => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
@@ -67,8 +69,10 @@ export function ProductModal({ ctx, id }) {
       <Field label={<>Invoice file <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(PDF or image, max {Math.round((ctx.state.maxUpload || 10485760) / 1048576)} MB)</small></>}>
         <div className="upload-row">{f.invoiceFile ? <><FileLink f={f.invoiceFile} /><button type="button" className="icon-btn" title="Remove file" onClick={() => setF(o => ({ ...o, invoiceFile: null }))}>×</button></>
           : <label className="btn upload-btn">{uploading ? 'Uploading…' : '⤒ Upload invoice'}<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif" hidden disabled={uploading} onChange={upload} /></label>}</div></Field>
-      <Field label={<>Warranty expiry <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(＋ adds 1 year from purchase date)</small></>}>
-        <div style={{ display: 'flex', gap: 8 }}><input type="date" {...bind('warranty')} style={{ flex: 1 }} /><button type="button" className="btn" title="Add 1 year" onClick={plusYear}>＋ 1 yr</button></div></Field>
+      <Field label={<>Warranty <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(starts on the purchase date)</small></>}>
+        <div className="year-step"><button type="button" className="btn" title="1 year less" disabled={!f.warrantyYears} onClick={() => stepYears(-1)}>−1</button>
+          <b>{f.warrantyYears ? f.warrantyYears + (f.warrantyYears === 1 ? ' year' : ' years') : 'No warranty'}</b>
+          <button type="button" className="btn" title="1 year more" disabled={f.warrantyYears >= 20} onClick={() => stepYears(1)}>+1</button></div></Field>
       {editing && <Field label="Assigned employee (if applicable)"><select {...bind('employee')}><option value="">Not assigned</option>{db.people.map(p => <option key={p.id}>{p.name}</option>)}</select></Field>}
       <Field label="Notes" full><textarea {...bind('notes')} /></Field>
       {editing && (x.addedBy || x.updatedBy) && <div className="form-group full"><small style={{ color: 'var(--muted)' }}>{x.addedBy ? 'Added by ' + x.addedBy + (x.addedOn ? ' on ' + x.addedOn : '') : ''}{x.updatedBy ? ' · last edited by ' + x.updatedBy : ''}</small></div>}

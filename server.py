@@ -529,6 +529,10 @@ def migrate(d):
             a["status"] = "Dead"
         if not a.get("condition"):
             a["condition"] = "Not Working" if a.get("status") in ("Repair", "Dead") else "Working"
+        if "warrantyYears" not in a:  # older data kept an end date: turn it into years from the purchase date
+            a["warrantyYears"] = years_between(a.get("purchaseDate"), a.get("warranty"))
+            start = to_date(a.get("purchaseDate"))
+            a["warranty"] = add_years(start, a["warrantyYears"]).isoformat() if start and a["warrantyYears"] else ""
         derive_status(d, a)
         prune_systems(d, a)  # drop stale system parts left behind by older versions
         if a.get("status") == "Dead" and not a.get("deadDate"):
@@ -589,7 +593,46 @@ def num(v):
 
 # ----------------------------------------------------------------- products
 
-PRODUCT_FIELDS = ["name", "category", "brand", "model", "serial", "purchaseDate", "vendor", "invoice", "warranty", "notes"]
+PRODUCT_FIELDS = ["name", "category", "brand", "model", "serial", "purchaseDate", "vendor", "invoice", "notes"]
+MAX_WARRANTY_YEARS = 20
+
+
+def add_years(d, n):
+    try:
+        return d.replace(year=d.year + n)
+    except ValueError:  # 29 Feb
+        return d.replace(year=d.year + n, day=28)
+
+
+def years_between(start, end):
+    a, b = to_date(start), to_date(end)
+    return max(0, round((b - a).days / 365.25)) if a and b else 0
+
+
+def warranty_state(a):
+    left = days_to(a.get("warranty")) if a.get("warranty") else None
+    return "No warranty" if left is None else ("Expired" if left < 0 else "Active")
+
+
+def apply_warranty(a, body, old=None):
+    """Warranty is kept as a number of years that starts on the purchase date. The end date
+    ("warranty") is worked out from it and only used inside the app (expiry alerts, trash report)."""
+    if "warrantyYears" in body:
+        try:
+            years = int(float(body.get("warrantyYears") or 0))
+        except (TypeError, ValueError):
+            raise ApiError("Warranty must be a number of years")
+    elif old is not None:
+        years = int(old.get("warrantyYears") or 0)
+    else:  # older clients sent an end date
+        years = years_between(a.get("purchaseDate"), body.get("warranty"))
+    if years < 0 or years > MAX_WARRANTY_YEARS:
+        raise ApiError("Warranty must be between 0 and %d years" % MAX_WARRANTY_YEARS)
+    start = to_date(a.get("purchaseDate"))
+    if years and not start:
+        raise ApiError("Enter the purchase date: the warranty starts from it")
+    a["warrantyYears"] = years
+    a["warranty"] = add_years(start, years).isoformat() if years else ""
 
 
 def add_product(db, body):
@@ -602,6 +645,7 @@ def add_product(db, body):
         raise ApiError("Product name is required")
     if not a["category"]:
         raise ApiError("Select a product type")
+    apply_warranty(a, body)
     want = "Component" if pcat == "COMPONENT" else "Asset"
     if a["category"] not in db["categories"]:
         db["categories"].append(a["category"])
@@ -673,6 +717,7 @@ def update_product(db, asset_id, body):
         raise ApiError("Product name is required")
     if not a["category"]:
         raise ApiError("Select a product type")
+    apply_warranty(a, body, o)
     if a["category"] not in db["categories"]:
         db["categories"].append(a["category"])
         db["catTypes"][a["category"]] = "Component" if body.get("pcat") == "COMPONENT" else "Asset"
@@ -1286,11 +1331,11 @@ def build_report(db, kind, qs=None):
                 col("condition", "Condition"), col("location", "Location"), col("employee", "Employee"),
                 col("dept", "Department"), col("purchaseDate", "Purchase date", "date"), col("cost", "Purchase cost", "money"),
                 col("vendor", "Vendor"), col("invoice", "Invoice no."), col("invoiceFile", "Invoice file"),
-                col("warranty", "Warranty until", "date"), col("addedBy", "Added by"), col("approvedBy", "Approved by")]
+                col("warrantyYears", "Warranty (years)", "number"), col("warrantyState", "Warranty"), col("addedBy", "Added by"), col("approvedBy", "Approved by")]
         rows = [[a["id"], a.get("name"), cat_type(db, a.get("category")), a.get("category"), a.get("brand"), a.get("model"),
                  a.get("serial"), a.get("status"), a.get("condition"), a.get("location"), a.get("employee"), a.get("dept"),
                  a.get("purchaseDate"), num(a.get("purchaseCost")), a.get("vendor"), a.get("invoice"),
-                 (a.get("invoiceFile") or {}).get("name", ""), a.get("warranty"), a.get("addedBy"), a.get("approvedBy")]
+                 (a.get("invoiceFile") or {}).get("name", ""), a.get("warrantyYears") or 0, warranty_state(a), a.get("addedBy"), a.get("approvedBy")]
                 for a in reversed(db["assets"])]
     elif kind == "assignments":
         cols = [col("id", "Asset ID"), col("name", "Asset"), col("category", "Category"), col("employee", "Employee"),

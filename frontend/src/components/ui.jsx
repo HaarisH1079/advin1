@@ -30,10 +30,13 @@ export function StatusTag({ s }) { const cls = { Available: 'available', Live: '
 
 export function CondTag({ c }) { return c === 'Not Working' ? <span className="tag low">Not working</span> : <span className="tag available">Working</span>; }
 
-export function Warranty({ d }) {
-  if (!d) return '—';
-  const n = daysTo(d);
-  return <>{d}{n < 0 ? <><br /><span className="tag low">Expired</span></> : n <= 60 ? <><br /><span className="tag repair">{n === 0 ? 'Expires today' : 'Expires in ' + n + 'd'}</span></> : null}</>;
+// warranty shown as years only (it starts on the purchase date)
+export const yearsText = y => y ? y + (Number(y) === 1 ? ' yr' : ' yrs') : '—';
+
+export function Warranty({ a }) {
+  if (!a.warrantyYears) return '—';
+  const n = a.warranty ? daysTo(a.warranty) : null;
+  return <>{yearsText(a.warrantyYears)}{n === null ? null : n < 0 ? <><br /><span className="tag low">Expired</span></> : n <= 60 ? <><br /><span className="tag repair">{n === 0 ? 'Ends today' : 'Ends in ' + n + 'd'}</span></> : <><br /><span className="tag available">Active</span></>}</>;
 }
 
 export function AssetName({ a, sep = ' ' }) {

@@ -12,9 +12,12 @@ function show(v, type) {
   return String(v);
 }
 
+// the four main reports are big option cards; the rest sit in a smaller row underneath
+const MAIN = ['assets', 'assignments', 'maintenance', 'transactions'];
+
 export function Reports({ ctx }) {
   const [list, setList] = useState([]);
-  const [name, setName] = useState('summary');
+  const [name, setName] = useState('assets');
   const [rep, setRep] = useState(null);
   const [q, setQ] = useState('');
   const version = ctx.state.stats ? JSON.stringify(ctx.state.stats) : ''; // reload the report when the data changes
@@ -30,16 +33,19 @@ export function Reports({ ctx }) {
   const totals = useMemo(() => rep ? rep.columns.map((c, i) => c.type === 'money' || c.type === 'number'
     ? rows.reduce((s, r) => s + (Number(r[i]) || 0), 0) : null) : [], [rep, rows]);
   const showTotals = rep && rows.length > 1 && totals.some(t => t !== null);
+  const pick = k => { setName(k); setQ(''); };
   const isNum = c => c.type !== 'text' && c.type !== 'date';
 
   return <>
     <PageHead eyebrow="Insights" title="Reports" text="Open any report on screen, search it, and export it to Excel (.xlsx).">
       <a className="btn primary" href="/api/reports/all.xlsx">⇩ Export all to Excel</a>
     </PageHead>
-    <div className="report-grid report-pick">{list.map(r => <button type="button" key={r.name} className={'report-card' + (r.name === name ? ' active' : '')}
-      onClick={() => { setName(r.name); setQ(''); }}>
+    <div className="report-grid report-pick">{MAIN.map(k => list.find(r => r.name === k)).filter(Boolean).map(r => <button type="button" key={r.name}
+      className={'report-card' + (r.name === name ? ' active' : '')} onClick={() => pick(r.name)}>
       <h3>{r.title}<span>{r.count}</span></h3><p>{r.description}</p>
       <em>{r.name === name ? '✓ Showing below' : 'View report ›'}</em></button>)}</div>
+    <div className="report-more"><small>More reports:</small>{list.filter(r => !MAIN.includes(r.name)).map(r => <button type="button" key={r.name}
+      className={'chip-btn' + (r.name === name ? ' active' : '')} onClick={() => pick(r.name)}>{r.title} <span>{r.count}</span></button>)}</div>
     <div className="panel" style={{ marginTop: 16 }}>
       {rep && <div className="report-bar">
         <div><h3>{rep.title}</h3><p>{rep.description}</p></div>
