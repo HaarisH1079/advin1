@@ -1,11 +1,7 @@
 import { enc } from '../api';
 import { DeviceTable, History } from '../components/devices';
 import { AssignModal, ProductModal, SystemModal, locationModal } from '../components/modals';
-<<<<<<< HEAD
 import { CondTag, DeviceLink, PageHead, Stat, StatusTag } from '../components/ui';
-=======
-import { CondTag, PageHead, Stat, StatusTag } from '../components/ui';
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 import { iconFor } from '../utils';
 
 export function LocationDetail({ ctx }) {
@@ -33,11 +29,7 @@ export function LocationDetail({ ctx }) {
         return <div className="sys-card" key={s.id}><div className="sys-head"><div><strong>{s.name}</strong><small>{s.id} · {comps.length} component{comps.length === 1 ? '' : 's'}</small></div>
           <div className="row-actions">{bad && <span className="tag repair">Needs attention</span>}<button className="icon-btn" title="Edit system" onClick={() => ctx.open(<SystemModal ctx={ctx} location={loc} id={s.id} />)}>✎</button><button className="icon-btn" title="Delete system" onClick={() => delSys(s)}>×</button></div></div>
           <div className="sys-sum">{comps.map(a => a.category).join(' + ') || 'No components yet'}</div>
-<<<<<<< HEAD
           {comps.map(a => <div className="sys-item" key={a.id}><span className="asset-icon">{iconFor(a.category)}</span><div><strong><DeviceLink a={a} /></strong><small>{a.category} · {a.id} · SN {a.serial || '—'}</small></div><StatusTag s={a.status} /><CondTag c={a.condition} /><button className="btn" onClick={() => ctx.open(<ProductModal ctx={ctx} id={a.id} />)}>✎ Edit</button></div>)}</div>; })}</div>
-=======
-          {comps.map(a => <div className="sys-item" key={a.id}><span className="asset-icon">{iconFor(a.category)}</span><div><strong>{a.name}</strong><small>{a.category} · {a.id} · SN {a.serial || '—'}</small></div><StatusTag s={a.status} /><CondTag c={a.condition} /><button className="btn" onClick={() => ctx.open(<ProductModal ctx={ctx} id={a.id} />)}>✎ Edit</button></div>)}</div>; })}</div>
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
         : <div className="empty">No systems yet. Add one to group a monitor, CPU, keyboard, mouse and other parts into a single build.</div>}</div>
     <div className="panel" style={{ marginTop: 16 }}><div className="panel-head"><h3>Registered hardware</h3><small>{devs.length} device{devs.length === 1 ? '' : 's'}</small></div><DeviceTable ctx={ctx} list={devs} withSys /></div>
     <div className="panel" style={{ marginTop: 16 }}><div className="panel-head"><h3>Device movement &amp; assignment history</h3><small>Everything that moved in, out or within {loc}</small></div><div className="panel-body"><History ctx={ctx} list={hist} /></div></div>

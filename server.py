@@ -450,7 +450,6 @@ def upload_file(fid):
     return raw
 
 
-<<<<<<< HEAD
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
 
@@ -462,8 +461,6 @@ def clean_photo(v):
     return f
 
 
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 def clean_file(v):
     """Keep only a valid {id, name} reference to an uploaded invoice file."""
     if isinstance(v, dict) and re.match(r"^[0-9a-f]{24}\.[a-z]+$", s(v.get("id"))) and upload_exists(s(v.get("id"))):
@@ -655,11 +652,8 @@ def add_product(db, body):
     a["id"] = s(body.get("id")) or next_product_id(db, pcat)
     a["purchaseCost"] = num(body.get("purchaseCost"))
     a["invoiceFile"] = clean_file(body.get("invoiceFile"))
-<<<<<<< HEAD
     a["photo"] = clean_photo(body.get("photo"))
     a["starOff"] = bool(body.get("starOff"))
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     if not a["name"]:
         raise ApiError("Product name is required")
     if not a["category"]:
@@ -706,7 +700,6 @@ def add_products_bulk(db, body):
     return "Added %d products (%s to %s)" % (qty, ids[0], ids[-1])
 
 
-<<<<<<< HEAD
 def set_star(db, asset_id, body):
     """The gold warranty star can be hidden (or shown again) by hand for one product."""
     a = find_asset(db, asset_id)
@@ -949,8 +942,6 @@ def import_template():
     return xlsx_bytes([{"title": "Products", "columns": cols, "rows": rows}])
 
 
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 def set_condition(db, asset_id, body):
     a = find_asset(db, asset_id)
     cond = "Not Working" if body.get("condition") == "Not Working" else "Working"
@@ -976,13 +967,10 @@ def update_product(db, asset_id, body):
     a["employee"] = s(body.get("employee", o.get("employee")))
     if "invoiceFile" in body:
         a["invoiceFile"] = clean_file(body.get("invoiceFile"))
-<<<<<<< HEAD
     if "photo" in body:
         a["photo"] = clean_photo(body.get("photo"))
     if "starOff" in body:
         a["starOff"] = bool(body.get("starOff"))
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     a["updatedBy"] = actor()
     if not a["name"]:
         raise ApiError("Product name is required")
@@ -1601,21 +1589,13 @@ def build_report(db, kind, qs=None):
                 col("brand", "Brand"), col("model", "Model"), col("serial", "Serial"), col("status", "Status"),
                 col("condition", "Condition"), col("location", "Location"), col("employee", "Employee"),
                 col("dept", "Department"), col("purchaseDate", "Purchase date", "date"), col("cost", "Purchase cost", "money"),
-<<<<<<< HEAD
                 col("vendor", "Vendor"), col("invoice", "Invoice no."), col("invoiceFile", "Invoice file", "file"),
                 col("photo", "Photo", "image"),
-=======
-                col("vendor", "Vendor"), col("invoice", "Invoice no."), col("invoiceFile", "Invoice file"),
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
                 col("warrantyYears", "Warranty (years)", "number"), col("warrantyState", "Warranty"), col("addedBy", "Added by"), col("approvedBy", "Approved by")]
         rows = [[a["id"], a.get("name"), cat_type(db, a.get("category")), a.get("category"), a.get("brand"), a.get("model"),
                  a.get("serial"), a.get("status"), a.get("condition"), a.get("location"), a.get("employee"), a.get("dept"),
                  a.get("purchaseDate"), num(a.get("purchaseCost")), a.get("vendor"), a.get("invoice"),
-<<<<<<< HEAD
                  a.get("invoiceFile") or "", a.get("photo") or "", a.get("warrantyYears") or 0, warranty_state(a), a.get("addedBy"), a.get("approvedBy")]
-=======
-                 (a.get("invoiceFile") or {}).get("name", ""), a.get("warrantyYears") or 0, warranty_state(a), a.get("addedBy"), a.get("approvedBy")]
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
                 for a in reversed(db["assets"])]
     elif kind == "assignments":
         cols = [col("id", "Asset ID"), col("name", "Asset"), col("category", "Category"), col("employee", "Employee"),
@@ -1795,7 +1775,6 @@ def xlsx_bytes(reports):
     return buf.getvalue()
 
 
-<<<<<<< HEAD
 def cell_text(v):
     return v.get("name", "") if isinstance(v, dict) else v
 
@@ -1828,13 +1807,6 @@ def report_xlsx(db, name, qs):
         reps = [plain(build_report(db, k)) for k, _, _ in REPORTS if k != "stock"]
         return "assetdesk-all-reports-%s.xlsx" % today(), xlsx_bytes(reps)
     rep = plain(filter_report(build_report(db, name, qs), qs))
-=======
-def report_xlsx(db, name, qs):
-    if name == "all":
-        reps = [build_report(db, k) for k, _, _ in REPORTS if k != "stock"]
-        return "assetdesk-all-reports-%s.xlsx" % today(), xlsx_bytes(reps)
-    rep = build_report(db, name, qs)
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     return "assetdesk-%s-%s.xlsx" % (name, today()), xlsx_bytes([rep])
 
 
@@ -1928,17 +1900,12 @@ def handle_api(method, parts, body, qs):
             res = add_product(db, body) if ACTOR["role"] == "admin" else request_product(db, body, "single")
         elif method == "POST" and p == ["products", "bulk"]:
             res = add_products_bulk(db, body) if ACTOR["role"] == "admin" else request_product(db, body, "bulk")
-<<<<<<< HEAD
         elif method == "POST" and p == ["products", "import"]:
             res = import_products(db, body)
         elif method == "POST" and len(p) == 3 and p[2] == "condition":
             res = set_condition(db, p[1], body)
         elif method == "POST" and len(p) == 3 and p[2] == "star":
             res = set_star(db, p[1], body)
-=======
-        elif method == "POST" and len(p) == 3 and p[2] == "condition":
-            res = set_condition(db, p[1], body)
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
         elif method == "PUT" and len(p) == 2:
             res = update_product(db, p[1], body)
         elif method == "DELETE" and len(p) == 2:
@@ -2138,11 +2105,8 @@ def handle_api(method, parts, body, qs):
                 if "by" not in rec:
                     rec["by"] = actor()
     save_db(db)
-<<<<<<< HEAD
     if isinstance(res, dict):  # e.g. an import: message plus details
         return dict(res, ok=True, state=state(db))
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     return {"ok": True, "message": res, "state": state(db)}
 
 
@@ -2231,12 +2195,9 @@ class Handler(BaseHTTPRequestHandler):
                             return self.send(200, data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                              {"Content-Disposition": 'attachment; filename="%s"' % name})
                         return self.send(200, dict(build_report(db_, parts[1], qs), ok=True))
-<<<<<<< HEAD
                     if method == "GET" and parts == ["products", "template.xlsx"]:
                         return self.send(200, import_template(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                          {"Content-Disposition": 'attachment; filename="assetdesk-import-template.xlsx"'})
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
                     if method == "GET" and parts == ["backup"]:
                         return self.send(200, json.dumps(load_db(), indent=2, ensure_ascii=False), "application/json; charset=utf-8",
                                          {"Content-Disposition": 'attachment; filename="assetdesk-backup.json"'})

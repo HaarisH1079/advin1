@@ -38,10 +38,7 @@ export function trashTotals(list, life) {
 }
 
 export const spanText = d => { const y = Math.floor(d / 365), m = Math.floor((d % 365) / 30), r = d % 365 % 30; return [y ? y + ' yr' : '', m ? m + ' mo' : '', r && !y ? r + ' d' : ''].filter(Boolean).join(' ') || '0 d'; };
-<<<<<<< HEAD
 
 // gold star: product is still inside its warranty years (and nobody removed the star by hand)
 export const underWarranty = a => !!(a && a.warrantyYears && a.warranty && a.status !== 'Dead' && daysTo(a.warranty) >= 0);
 export const showStar = a => underWarranty(a) && !a.starOff;
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d

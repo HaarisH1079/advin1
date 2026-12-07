@@ -13,11 +13,8 @@ import { Reports } from './pages/Reports';
 import { Requests } from './pages/Requests';
 import { Settings } from './pages/Settings';
 import { Transactions } from './pages/Transactions';
-<<<<<<< HEAD
 import { DeviceModal } from './components/devices';
 import { DeviceCtx } from './components/ui';
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
 export const NAV = [['Workspace', [['dashboard', '▦', 'Dashboard'], ['maintenance', '⚒', 'Maintenance'], ['assets', '▣', 'Inventory'], ['transactions', '⇅', 'Stock Transactions'], ['assignments', '⇄', 'Assignments & Shifts'], ['requests', '✉', 'Product Requests']]],
   ['Manage', [['people', '♙', 'Employees'], ['labs', '⚗', 'Locations'], ['reports', '▤', 'Reports'], ['settings', '⚙', 'Settings']]]];
@@ -32,10 +29,7 @@ export function App() {
   const [page, setPage] = useState('dashboard');
   const [sel, setSel] = useState(null);
   const [modal, setModal] = useState(null);
-<<<<<<< HEAD
   const [device, setDevice] = useState(null); // id of the device whose details popup is open
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
   const [toastMsg, setToastMsg] = useState('');
   const timer = useRef();
   // the basket survives page changes and reloads (kept in this browser only)
@@ -47,22 +41,15 @@ export function App() {
   const load = () => api('GET', 'state').then(st => { setState(st); setNeedLogin(false); setError(''); })
     .catch(e => { if (e.status === 401) { setNeedLogin(true); setState(null); } else setError(e.message); });
   useEffect(() => { load(); }, []);
-<<<<<<< HEAD
   const logout = async () => { try { await api('POST', 'logout'); } catch (e) { /* ignore */ } setState(null); setNeedLogin(true); setPage('dashboard'); setModal(null); setDevice(null); };
-=======
-  const logout = async () => { try { await api('POST', 'logout'); } catch (e) { /* ignore */ } setState(null); setNeedLogin(true); setPage('dashboard'); setModal(null); };
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
   const toast = msg => { setToastMsg(msg); clearTimeout(timer.current); timer.current = setTimeout(() => setToastMsg(''), 2600); };
   const ctx = {
     state, page, sel, toast,
     go: (p, s) => { setPage(p); setSel(s ?? null); window.scrollTo(0, 0); },
     open: el => setModal(el),
-<<<<<<< HEAD
     apply: r => { if (r && r.state) setState(r.state); },
     showDevice: id => setDevice(id),
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     close: () => setModal(null),
     // Send a change to the Python backend; on success refresh everything and close the dialog. Returns true / false.
     run: async (method, path, body) => {
@@ -89,20 +76,12 @@ export function App() {
   const active = page === 'employee' ? 'people' : page === 'location' ? 'labs' : page;
   // re-bind modal ctx to the latest state so open dialogs see fresh data
   const modalEl = modal && React.cloneElement(modal, { ctx });
-<<<<<<< HEAD
   return <DeviceCtx.Provider value={ctx.showDevice}><div className="app">
-=======
-  return <div className="app">
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark">A</div><div><strong>AssetDesk</strong><small>OFFICE INVENTORY</small></div></div>
       {NAV.filter(([label]) => ctx.isAdmin || label !== 'Manage').map(([label, items]) => <React.Fragment key={label}><div className="nav-label">{label}</div>
         {items.map(([k, ico, t]) => <button key={k} className={'nav-btn' + (active === k ? ' active' : '')} data-page={k} onClick={() => ctx.go(k)}><span className="ico">{ico}</span><span>{t}</span>{k === 'requests' && ctx.pendingRequests > 0 && <span className="nav-badge">{ctx.pendingRequests}</span>}</button>)}</React.Fragment>)}
-<<<<<<< HEAD
       <div className="sidebar-bottom">AssetDesk Inventory v3.1<br />Python + React<br />Data: {state.storage || "Local files"}</div>
-=======
-      <div className="sidebar-bottom">AssetDesk Inventory v2.7<br />Python + React<br />Data: {state.storage || "Local files"}</div>
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     </aside>
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace&nbsp; / &nbsp;<b>{staffBlocked ? 'Dashboard' : CRUMB[page]}</b></div><div className="top-right"><div className="today">{new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</div><div className="profile"><div className="avatar">{(ctx.me.name || '?').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase()}</div><div><strong>{ctx.me.name}</strong><small>{ctx.isAdmin ? 'Admin' : 'Staff'} · {ctx.me.username}</small></div><button className="btn" style={{ marginLeft: 8 }} onClick={logout}>Log out</button></div></div></header>
@@ -111,15 +90,9 @@ export function App() {
         <div className="footer-note">AssetDesk · Office Hardware Inventory · Python backend + React frontend</div>
       </div>
     </main>
-<<<<<<< HEAD
     {device && <DeviceModal ctx={ctx} id={device} onClose={() => setDevice(null)} />}
     {modalEl}
     <div className={'toast' + (toastMsg ? ' show' : '')}>{toastMsg}</div>
   </div></DeviceCtx.Provider>;
-=======
-    {modalEl}
-    <div className={'toast' + (toastMsg ? ' show' : '')}>{toastMsg}</div>
-  </div>;
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 }
 

@@ -1,11 +1,7 @@
 # AssetDesk — Python requirements
 #
 # Python 3.8 or newer.
-<<<<<<< HEAD
 #
-=======
-#fgedrgesg
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 # Without MongoDB the backend uses ONLY the Python standard library and keeps data in ./data.
 #
 # For MongoDB Atlas (data + invoice files in the cloud) install the driver:

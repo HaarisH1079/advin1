@@ -16,18 +16,13 @@ export function ProductModal({ ctx, id }) {
     id: x.id || nextIds[pcat], category: x.category || typesFor(pcat)[0] || '', name: x.name, brand: x.brand, model: x.model, serial: x.serial,
     purchaseDate: x.purchaseDate, purchaseCost: x.purchaseCost || '', vendor: x.vendor, invoice: x.invoice, warrantyYears: Number(x.warrantyYears) || 0, notes: x.notes,
     location: x.location || store, status: x.status || 'Available', condition: x.condition || 'Working', employee: x.employee || '',
-<<<<<<< HEAD
     quantity: 10, serials: '', invoiceFile: x.invoiceFile || null, photo: x.photo || null,
-=======
-    quantity: 10, serials: '', invoiceFile: x.invoiceFile || null,
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
   });
   const [uploading, setUploading] = useState(false);
   const changeCat = pc => { setPcat(pc); setF(o => ({ ...o, category: typesFor(pc)[0] || '', id: editing ? o.id : nextIds[pc] })); };
   // warranty is a number of years counted from the purchase date (no end date to type)
   const stepYears = d => { if (d > 0 && !f.purchaseDate) return ctx.toast('Enter the purchase date first: the warranty starts from it');
     setF(o => ({ ...o, warrantyYears: Math.min(20, Math.max(0, (Number(o.warrantyYears) || 0) + d)) })); };
-<<<<<<< HEAD
   const upload = (e, field = 'invoiceFile') => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
@@ -36,15 +31,6 @@ export function ProductModal({ ctx, id }) {
     if (file.size > maxB) return ctx.toast('File is larger than ' + Math.round(maxB / 1048576) + ' MB');
     const rd = new FileReader();
     rd.onload = async () => { setUploading(true); try { const r = await api('POST', 'uploads', { name: file.name, data: rd.result }); setF(o => ({ ...o, [field]: r.file })); ctx.toast(field === 'photo' ? 'Photo added' : 'Invoice file attached'); } catch (err) { ctx.toast(err.message); } setUploading(false); };
-=======
-  const upload = e => {
-    const file = e.target.files[0]; e.target.value = '';
-    if (!file) return;
-    const maxB = ctx.state.maxUpload || 10 * 1024 * 1024;
-    if (file.size > maxB) return ctx.toast('File is larger than ' + Math.round(maxB / 1048576) + ' MB');
-    const rd = new FileReader();
-    rd.onload = async () => { setUploading(true); try { const r = await api('POST', 'uploads', { name: file.name, data: rd.result }); setF(o => ({ ...o, invoiceFile: r.file })); ctx.toast('Invoice file attached'); } catch (err) { ctx.toast(err.message); } setUploading(false); };
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     rd.readAsDataURL(file);
   };
   const bulk = !editing && mode === 'bulk';
@@ -84,12 +70,9 @@ export function ProductModal({ ctx, id }) {
       <Field label={<>Invoice file <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(PDF or image, max {Math.round((ctx.state.maxUpload || 10485760) / 1048576)} MB)</small></>}>
         <div className="upload-row">{f.invoiceFile ? <><FileLink f={f.invoiceFile} /><button type="button" className="icon-btn" title="Remove file" onClick={() => setF(o => ({ ...o, invoiceFile: null }))}>×</button></>
           : <label className="btn upload-btn">{uploading ? 'Uploading…' : '⤒ Upload invoice'}<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif" hidden disabled={uploading} onChange={upload} /></label>}</div></Field>
-<<<<<<< HEAD
       <Field label={<>Product photo <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(image, saved in MongoDB with the product)</small></>}>
         <div className="upload-row">{f.photo ? <><FileLink f={f.photo} thumb className="photo-prev" /><button type="button" className="icon-btn" title="Remove photo" onClick={() => setF(o => ({ ...o, photo: null }))}>×</button></>
           : <label className="btn upload-btn">{uploading ? 'Uploading…' : '📷 Add photo'}<input type="file" accept=".png,.jpg,.jpeg,.webp,.gif" hidden disabled={uploading} onChange={e => upload(e, 'photo')} /></label>}</div></Field>
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
       <Field label={<>Warranty <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(starts on the purchase date)</small></>}>
         <div className="year-step"><button type="button" className="btn" title="1 year less" disabled={!f.warrantyYears} onClick={() => stepYears(-1)}>−1</button>
           <b>{f.warrantyYears ? f.warrantyYears + (f.warrantyYears === 1 ? ' year' : ' years') : 'No warranty'}</b>
@@ -240,7 +223,6 @@ export function UserModal({ ctx, user, onDone }) {
     </div>
   </Modal>;
 }
-<<<<<<< HEAD
 
 // Import products from an Excel (.xlsx), JSON or CSV file: shows the format, a template and the result.
 const IMPORT_COLS = [['Product name', 'Dell Latitude 5440', true], ['Product type', 'Laptop, Monitor, Mouse ...', true],
@@ -290,5 +272,3 @@ export function ImportModal({ ctx }) {
     </> : <pre className="json-sample">{JSON_SAMPLE}</pre>}
   </Modal>;
 }
-=======
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d

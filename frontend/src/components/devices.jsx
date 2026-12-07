@@ -1,11 +1,7 @@
 import { AssignModal, ProductModal } from './modals';
-<<<<<<< HEAD
 import { TrashModal } from './trash';
 import { AssetName, By, CondTag, DeviceLink, Empty, FileLink, Modal, Star, StatusTag, Warranty } from './ui';
 import { iconFor, money, underWarranty } from '../utils';
-=======
-import { AssetName, By, CondTag, Empty, StatusTag, Warranty } from './ui';
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
 export function AssignBtn({ a, ctx }) {
   const inInv = a && a.location === ctx.state.store && !a.employee && !['Repair', 'Dead'].includes(a.status);
@@ -24,7 +20,6 @@ export function DeviceTable({ ctx, list, withSys, withEmp }) {
 
 export function History({ ctx, list }) {
   if (!list.length) return <div className="empty">No movement or assignment history yet.</div>;
-<<<<<<< HEAD
   return <div className="history-list">{list.map((m, i) => { const a = ctx.state.db.assets.find(x => x.id === m.assetId); return <div className="history-item" key={i}><div className="history-dot" /><div><strong>{m.action} · {m.assetId}{a ? <> — <DeviceLink a={a} /></> : ''}</strong><p>{m.from || '—'} → {m.to || '—'}{m.notes ? ' · ' + m.notes : ''}</p><p>{m.date} <By name={m.by} /></p></div></div>; })}</div>;
 }
 
@@ -65,7 +60,4 @@ export function DeviceModal({ ctx, id, onClose }) {
     {moves.length ? <div className="history-list">{moves.map((m, i) => <div className="history-item" key={i}><div className="history-dot" /><div><strong>{m.action}</strong>
       <p>{m.from || '—'} → {m.to || '—'}{m.notes ? ' · ' + m.notes : ''}</p><p>{m.date} <By name={m.by} /></p></div></div>)}</div> : <div className="empty">No history yet.</div>}
   </Modal>;
-=======
-  return <div className="history-list">{list.map((m, i) => { const a = ctx.state.db.assets.find(x => x.id === m.assetId); return <div className="history-item" key={i}><div className="history-dot" /><div><strong>{m.action} · {m.assetId}{a ? ' — ' + a.name : ''}</strong><p>{m.from || '—'} → {m.to || '—'}{m.notes ? ' · ' + m.notes : ''}</p><p>{m.date} <By name={m.by} /></p></div></div>; })}</div>;
->>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 }
