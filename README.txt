@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 ASSETDESK v3.1 — Python backend + React app (Vite)
+=======
+ASSETDESK v2.7 — Python backend + React app (Vite)
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
 RUN (no Node.js needed: the React app is already built into static/)
 1. Install Python 3.8 or newer (see requirements.txt).
@@ -27,6 +31,7 @@ TRASH (Assignments & Shifts > Trash tab)
 Every assignment, shift, stock transaction, maintenance record and product added stores the name of
 the user who made it, shown as "by ..." in the logs and in the reports.
 
+<<<<<<< HEAD
 IMPORT PRODUCTS (Inventory > "Import Excel / JSON")
    The popup shows the columns, an Excel template to download and a JSON example. Upload a .xlsx, .json or
    .csv file: every row becomes a product (staff imports become requests for the admin). Rows with problems are
@@ -44,18 +49,27 @@ DEVICE DETAILS
    Buttons: Edit, Not working / Mark working, and Dead (asks to confirm with a reason and date, then moves it to
    the Dead stock list in Assignments > Trash).
 
+=======
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 WARRANTY
    In Add / Edit Product the warranty is a number of years (−1 / +1 buttons, 0-20), starting on the purchase
    date. No end date is typed or shown; lists show e.g. "2 yrs" with Active / Ends in N d / Expired.
    Older data with an end date is turned into years automatically.
 
 REPORTS (Manage > Reports, admin)
+<<<<<<< HEAD
    Six main report cards (Asset register, Employee allocation, Maintenance, Stock transactions, Dead stock,
    Inventory summary) and a
    "More reports" row. Click one and it shows below. Reports: Inventory summary, Asset register, Employee allocation, Products by location,
    Maintenance, Stock transactions, Movement history, Stock log, Dead stock, Product requests.
    Each opens as a table on screen with filters (product type, location, status, condition, employee ... and a
    date range), a search box and a totals row; "Export to Excel" downloads exactly the filtered rows;
+=======
+   Four main report cards (Asset register, Employee allocation, Maintenance, Stock transactions) and a
+   "More reports" row. Click one and it shows below. Reports: Inventory summary, Asset register, Employee allocation, Products by location,
+   Maintenance, Stock transactions, Movement history, Stock log, Dead stock, Product requests.
+   Each opens as a table on screen (search box, totals row). "Export to Excel" downloads that report as .xlsx;
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
    "Export all to Excel" downloads one workbook with a sheet per report. Dashboard, Inventory, Stock
    Transactions (with the current filters) and Trash also have an Excel button. Staff can export Trash and the stock log.
 

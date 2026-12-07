@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+<<<<<<< HEAD
 import { Empty, FileLink, PageHead } from '../components/ui';
 import { money } from '../utils';
 
@@ -10,18 +11,31 @@ function show(v, type) {
   if (v === '' || v === null || v === undefined) return '';
   if (type === 'file') return <FileLink f={v} label="👁 View" />;
   if (type === 'image') return <FileLink f={v} thumb className="rep-thumb" />;
+=======
+import { Empty, PageHead } from '../components/ui';
+import { money } from '../utils';
+
+// one cell, formatted by its column type (the Excel file gets the same values with Excel number formats)
+function show(v, type) {
+  if (v === '' || v === null || v === undefined) return '';
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
   if (type === 'money') return money(v);
   if (type === 'pct') return v + '%';
   if (type === 'number') return Number(v).toLocaleString('en-IN');
   return String(v);
 }
 
+<<<<<<< HEAD
 // the main reports (incl. Dead stock) are big option cards; the rest sit in a smaller row underneath
 // the most useful filters come first
 const FILTER_ORDER = ['category', 'ptype', 'type', 'location', 'status', 'condition', 'employee', 'dept', 'kind', 'event', 'vendor', 'warrantyState', 'brand'];
 const rank = k => { const i = FILTER_ORDER.indexOf(k); return i < 0 ? 99 : i; };
 
 const MAIN = ['assets', 'assignments', 'maintenance', 'transactions', 'trash', 'summary'];
+=======
+// the four main reports are big option cards; the rest sit in a smaller row underneath
+const MAIN = ['assets', 'assignments', 'maintenance', 'transactions'];
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
 export function Reports({ ctx }) {
   const [list, setList] = useState([]);
@@ -33,6 +47,7 @@ export function Reports({ ctx }) {
   useEffect(() => { api('GET', 'reports').then(d => setList(d.reports)).catch(e => ctx.toast(e.message)); }, [version]);
   useEffect(() => { api('GET', 'reports/' + name).then(setRep).catch(e => ctx.toast(e.message)); }, [name, version]);
 
+<<<<<<< HEAD
   const [flt, setFlt] = useState({}); // column key -> value
   const [range, setRange] = useState({ col: '', from: '', to: '' });
   // columns worth a dropdown: text columns with a small set of repeating values (type, location, status, employee ...)
@@ -64,6 +79,18 @@ export function Reports({ ctx }) {
   const showTotals = rep && rows.length > 1 && totals.some(t => t !== null);
   const pick = k => { setName(k); setQ(''); setFlt({}); setRange({ col: '', from: '', to: '' }); };
   const isNum = c => ['money', 'number', 'pct'].includes(c.type);
+=======
+  const rows = useMemo(() => {
+    if (!rep) return [];
+    const t = q.trim().toLowerCase();
+    return t ? rep.rows.filter(r => r.some(v => String(v ?? '').toLowerCase().includes(t))) : rep.rows;
+  }, [rep, q]);
+  const totals = useMemo(() => rep ? rep.columns.map((c, i) => c.type === 'money' || c.type === 'number'
+    ? rows.reduce((s, r) => s + (Number(r[i]) || 0), 0) : null) : [], [rep, rows]);
+  const showTotals = rep && rows.length > 1 && totals.some(t => t !== null);
+  const pick = k => { setName(k); setQ(''); };
+  const isNum = c => c.type !== 'text' && c.type !== 'date';
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
   return <>
     <PageHead eyebrow="Insights" title="Reports" text="Open any report on screen, search it, and export it to Excel (.xlsx).">
@@ -80,6 +107,7 @@ export function Reports({ ctx }) {
         <div><h3>{rep.title}</h3><p>{rep.description}</p></div>
         <div className="report-actions">
           <div className="search"><input placeholder="Search this report..." value={q} onChange={e => setQ(e.target.value)} /></div>
+<<<<<<< HEAD
           <a className="btn primary" href={exportUrl}>⇩ Export to Excel{active ? ' (filtered)' : ''}</a>
         </div>
       </div>}
@@ -93,6 +121,11 @@ export function Reports({ ctx }) {
           <input type="date" value={range.to} onChange={e => setRange(o => ({ ...o, to: e.target.value }))} title="To" /></span>}
         {active && <button type="button" className="btn" onClick={clear}>✕ Clear filters</button>}
       </div>}
+=======
+          <a className="btn primary" href={'/api/reports/' + rep.name + '.xlsx'}>⇩ Export to Excel</a>
+        </div>
+      </div>}
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
       <div className="table-wrap report-table"><table>
         {rep && <thead><tr>{rep.columns.map(c => <th key={c.key} className={isNum(c) ? 'num' : ''}>{c.label}</th>)}</tr></thead>}
         <tbody>{!rep ? <Empty cols={1} text="Loading report..." />
@@ -101,7 +134,11 @@ export function Reports({ ctx }) {
         {showTotals && <tfoot><tr>{totals.map((t, j) => <td key={j} className={t !== null ? 'num' : ''}>
           {j === 0 && t === null ? 'Total' : t === null ? '' : show(t, rep.columns[j].type)}</td>)}</tr></tfoot>}
       </table></div>
+<<<<<<< HEAD
       {rep && <div className="report-foot">Showing {rows.length} of {rep.rows.length} rows{active ? '. Export to Excel downloads the filtered rows.' : ''}</div>}
+=======
+      {rep && <div className="report-foot">Showing {rows.length} of {rep.rows.length} rows{q ? '. The search only filters the screen; the Excel file has every row.' : ''}</div>}
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     </div>
   </>;
 }

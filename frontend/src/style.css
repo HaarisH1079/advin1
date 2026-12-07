@@ -104,7 +104,11 @@ a.btn{text-decoration:none}
 .report-table th.num,.report-table td.num{text-align:right;white-space:nowrap}
 .report-table tfoot td{font-weight:700;background:#f6f8fb;border-top:2px solid var(--line);position:sticky;bottom:0}
 .report-foot{padding:10px 19px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
+<<<<<<< HEAD
 .report-pick{grid-template-columns:repeat(3,1fr)}
+=======
+.report-pick{grid-template-columns:repeat(2,1fr)}
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 .report-pick .report-card{text-align:left;cursor:pointer;font:inherit;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
 .report-pick .report-card:hover{border-color:var(--blue);box-shadow:0 6px 18px #2d79df1f}
 .report-pick .report-card.active{border-color:var(--blue);background:#f3f8ff;box-shadow:0 0 0 2px #2d79df33}
@@ -124,6 +128,7 @@ button.file-link:hover{background:#e3efff}
 .chip-btn span{background:#eef2f8;border-radius:20px;padding:1px 7px;font-size:10px;margin-left:4px;color:var(--muted)}
 .chip-btn:hover{border-color:var(--blue)}.chip-btn.active{border-color:var(--blue);background:#f3f8ff;color:var(--blue)}
 @media(max-width:700px){.report-pick{grid-template-columns:1fr}}
+<<<<<<< HEAD
 @media(max-width:1100px){.report-pick{grid-template-columns:repeat(2,1fr)}}
 /* clickable device names + device details popup */
 .asset-link{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
@@ -156,3 +161,5 @@ button.file-link:hover{background:#e3efff}
 .report-filters select,.report-filters input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:12px;background:white;max-width:190px}
 .report-filters select.on{border-color:var(--blue);background:#f3f8ff;color:var(--blue)}
 .date-range{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+=======
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d

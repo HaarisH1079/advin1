@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { enc } from '../api';
 
 import { DropZone } from './dragdrop';
+<<<<<<< HEAD
 import { AssetName, DeviceLink, Empty, Field, Modal, yearsText } from './ui';
+=======
+import { AssetName, Empty, Field, Modal, yearsText } from './ui';
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
 import { money, muted, pct, place, spanText, trashTotals } from '../utils';
 
@@ -82,7 +86,11 @@ export function TrashReport({ ctx, list }) {
         <div><small>Average usage</small><b>{t.usage}%</b><span>of life in use</span></div>
       </div>
       <table className="rep-table"><thead><tr><th>Product</th><th>Purchased</th><th>Dead on</th><th>Alive</th><th>Cost</th><th>Repairs</th><th>Total</th><th>Usage</th><th>Used by</th><th>Reason</th></tr></thead>
+<<<<<<< HEAD
         <tbody>{list.map(a => { const l = life[a.id] || {}; return <tr key={a.id}><td><b><DeviceLink a={a} /></b><br /><small>{a.id} · {a.category}</small></td><td>{a.purchaseDate || '—'}</td><td>{a.deadDate || '—'}</td><td>{l.alive}</td><td>{money(l.cost)}</td><td>{money(l.repairCost)}</td><td>{money(l.totalCost)}</td><td>{l.usagePct}%</td><td>{(l.employees || []).join(', ') || '—'}</td><td>{a.deadReason || '—'}</td></tr>; })}
+=======
+        <tbody>{list.map(a => { const l = life[a.id] || {}; return <tr key={a.id}><td><b>{a.name}</b><br /><small>{a.id} · {a.category}</small></td><td>{a.purchaseDate || '—'}</td><td>{a.deadDate || '—'}</td><td>{l.alive}</td><td>{money(l.cost)}</td><td>{money(l.repairCost)}</td><td>{money(l.totalCost)}</td><td>{l.usagePct}%</td><td>{(l.employees || []).join(', ') || '—'}</td><td>{a.deadReason || '—'}</td></tr>; })}
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
           <tr className="rep-total"><td>Total</td><td /><td /><td /><td>{money(t.cost)}</td><td>{money(t.repair)}</td><td>{money(t.total)}</td><td /><td /><td /></tr></tbody></table>
       <p className="rep-foot">AssetDesk · generated {ctx.state.today} by {ctx.me ? ctx.me.name : ''}</p>
     </div>

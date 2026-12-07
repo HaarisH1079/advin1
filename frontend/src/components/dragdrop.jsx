@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 
 import { DND, dragIds, iconFor, srcCls } from '../utils';
+<<<<<<< HEAD
 import { DeviceLink } from './ui';
+=======
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
 export function DropZone({ onDrop, className = '', children, hint }) {
   const [over, setOver] = useState(0);
@@ -19,7 +22,11 @@ export function DropZone({ onDrop, className = '', children, hint }) {
 export function Chip({ a, ctx, extra }) {
   const inB = ctx.basket.includes(a.id);
   return <div className={'chip' + srcCls(a, ctx.state.store) + (inB ? ' in-basket' : '')} draggable onDragStart={e => dragIds(e, [a.id])} title="Drag to the basket, an employee, a location or Inventory">
+<<<<<<< HEAD
     <span className="chip-ico">{iconFor(a.category)}</span><span className="chip-txt"><b><DeviceLink a={a} /></b><small>{a.id} · {a.category}{extra ? ' · ' + extra : ''}</small></span>
+=======
+    <span className="chip-ico">{iconFor(a.category)}</span><span className="chip-txt"><b>{a.name}</b><small>{a.id} · {a.category}{extra ? ' · ' + extra : ''}</small></span>
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     {a.status === 'Repair' && <span className="tag repair">Repair</span>}
     <button className="chip-add" title={inB ? 'Already in basket' : 'Add to basket'} disabled={inB} onClick={() => ctx.addToBasket([a.id])}>{inB ? '✓' : '＋'}</button>
   </div>;
@@ -36,7 +43,11 @@ export function Basket({ ctx }) {
     </div>
     {!min && <>
       <div className="basket-body">{items.length ? items.map(a => <div className={'basket-item' + srcCls(a, ctx.state.store)} key={a.id} draggable onDragStart={e => dragIds(e, [a.id])}>
+<<<<<<< HEAD
         <span className="chip-ico">{iconFor(a.category)}</span><span className="chip-txt"><b><DeviceLink a={a} /></b><small>{a.id} · now: {a.employee ? a.employee : a.location}</small></span>
+=======
+        <span className="chip-ico">{iconFor(a.category)}</span><span className="chip-txt"><b>{a.name}</b><small>{a.id} · now: {a.employee ? a.employee : a.location}</small></span>
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
         <button className="icon-btn" title="Remove from basket" onClick={() => ctx.setBasket(b => b.filter(x => x !== a.id))}>×</button></div>)
         : <div className="basket-empty">Drag products here, or press ＋ on a product.</div>}</div>
       {items.length > 0 && <div className="basket-foot">Drag <b>🧺 Basket</b> (all) or one item onto an employee, a location or Inventory.</div>}

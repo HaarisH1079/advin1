@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { createContext, useContext, useState, useRef } from 'react';
 
 // App puts a function here that opens the device details popup; any device name can call it
@@ -12,6 +13,11 @@ export function DeviceLink({ a, children }) {
 }
 
 import { daysTo, iconFor, showStar } from '../utils';
+=======
+import { useState, useRef } from 'react';
+
+import { daysTo, iconFor } from '../utils';
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 
 export function Switch({ on, onChange, disabled, labels = ['Working', 'Not working'] }) {
   return <button type="button" className={'switch' + (on ? ' on' : '')} disabled={disabled} onClick={() => onChange(!on)} title={on ? 'Click to mark ' + labels[1].toLowerCase() : 'Click to mark ' + labels[0].toLowerCase()}>
@@ -21,13 +27,21 @@ export function Switch({ on, onChange, disabled, labels = ['Working', 'Not worki
 export const By = ({ name }) => name ? <span className="by">by {name}</span> : null;
 
 // invoice file: a "View invoice" button that shows the file (image or PDF) in a popup
+<<<<<<< HEAD
 export function FileLink({ f, label = '👁 View invoice', thumb, className = '' }) {
+=======
+export function FileLink({ f }) {
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
   const [open, setOpen] = useState(false);
   if (!f) return null;
   const url = '/api/uploads/' + f.id, isPdf = /\.pdf$/i.test(f.id);
   return <>
+<<<<<<< HEAD
     {thumb ? <button type="button" className={'thumb ' + className} title={'View ' + f.name} onClick={e => { e.stopPropagation(); setOpen(true); }}><img src={url} alt={f.name} loading="lazy" /></button>
       : <button type="button" className="file-link" title={f.name} onClick={e => { e.stopPropagation(); setOpen(true); }}>{label}</button>}
+=======
+    <button type="button" className="file-link" title={f.name} onClick={e => { e.stopPropagation(); setOpen(true); }}>👁 View invoice</button>
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     {open && <div className="invoice-view" onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="invoice-box">
         <div className="invoice-head"><b>📎 {f.name}</b><span><a className="btn" href={url} target="_blank" rel="noopener noreferrer">Open in new tab</a>
@@ -52,7 +66,11 @@ export function Warranty({ a }) {
 }
 
 export function AssetName({ a, sep = ' ' }) {
+<<<<<<< HEAD
   return <div className="asset-name">{a.photo ? <FileLink f={a.photo} thumb className="asset-icon" /> : <div className="asset-icon">{iconFor(a.category)}</div>}<div><strong><DeviceLink a={a} /></strong><small>{[a.brand, a.model].filter(Boolean).join(sep) || '—'}</small></div></div>;
+=======
+  return <div className="asset-name"><div className="asset-icon">{iconFor(a.category)}</div><div><strong>{a.name}</strong><small>{[a.brand, a.model].filter(Boolean).join(sep) || '—'}</small></div></div>;
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
 }
 
 export function Empty({ cols, text }) { return <tr><td colSpan={cols} className="empty">{text}</td></tr>; }
@@ -80,12 +98,20 @@ export function MultiSelect({ options, value, onToggle, placeholder }) {
   </div>;
 }
 
+<<<<<<< HEAD
 export function Modal({ title, onClose, onSave, saveText = 'Save', children, wide, foot }) {
+=======
+export function Modal({ title, onClose, onSave, saveText = 'Save', children, wide }) {
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
   return <div className="modal-backdrop show" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
     <div className={'modal' + (wide ? ' wide' : '')}>
       <div className="modal-head"><h3>{title}</h3><button className="close" onClick={onClose}>×</button></div>
       <div className="modal-content">{children}</div>
+<<<<<<< HEAD
       <div className="modal-foot">{foot || <><button className="btn" onClick={onClose}>Cancel</button>{onSave && <button className="btn primary" onClick={onSave}>{saveText}</button>}</>}</div>
+=======
+      <div className="modal-foot"><button className="btn" onClick={onClose}>Cancel</button>{onSave && <button className="btn primary" onClick={onSave}>{saveText}</button>}</div>
+>>>>>>> 1180ff448194bcdc11bd209637ba8178b629820d
     </div>
   </div>;
 }
