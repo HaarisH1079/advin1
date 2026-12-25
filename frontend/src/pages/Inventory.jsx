@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { enc } from '../api';
 import { AssignBtn } from '../components/devices';
+import { Storage } from '../components/storage';
 import { AssignModal, ImportModal, ProductModal } from '../components/modals';
 import { AssetName, CatOptions, CondTag, Empty, FileLink, PageHead, StatusTag, Switch } from '../components/ui';
 import { STATUSES, muted } from '../utils';
 
 export function Inventory({ ctx }) {
   const { db } = ctx.state;
+  const [view, setView] = useState(() => { try { return localStorage.getItem('ad_inv_view') || 'products'; } catch (e) { return 'products'; } });
+  const pickView = v => { setView(v); try { localStorage.setItem('ad_inv_view', v); } catch (e) { /* ignore */ } };
   const [q, setQ] = useState(''), [ty, setTy] = useState(''), [cat, setCat] = useState(''), [cd, setCd] = useState(''), [st, setSt] = useState('');
   const ct = c => db.catTypes[c] || 'Asset';
   const list = [...db.assets].reverse().filter(x => (!q || [x.name, x.id, x.serial, x.brand, x.model, x.employee].join(' ').toLowerCase().includes(q.toLowerCase())) && (!cat || x.category === cat) && (!st || x.status === st) && (!ty || ct(x.category) === ty) && (!cd || x.condition === cd));
@@ -18,7 +21,9 @@ export function Inventory({ ctx }) {
     <PageHead eyebrow="Hardware register" title="Inventory Register" text="All products: not assigned (waiting in Inventory) on top, assigned / in use below. Newest first in each group.">
       {ctx.isAdmin && <a className="btn" href="/api/reports/assets.xlsx">⇩ Export Excel</a>}<button className="btn" onClick={() => ctx.open(<ImportModal ctx={ctx} />)}>⤒ Import Excel / JSON</button><button className="btn primary" onClick={() => ctx.open(<ProductModal ctx={ctx} />)}>＋ Add Product</button>
     </PageHead>
-    <div className="panel"><div className="toolbar"><div className="filters">
+    <div className="seg inv-views">{[['products', '▣ Products (' + db.assets.length + ')'], ['storage', '🗄 Cupboards & shelves (' + (db.storage || []).filter(x => x.kind === 'cupboard').length + ')']].map(([k, t]) =>
+      <button key={k} type="button" className={'seg-btn' + (view === k ? ' active' : '')} onClick={() => pickView(k)}>{t}</button>)}</div>
+    {view === 'storage' ? <Storage ctx={ctx} /> : <div className="panel"><div className="toolbar"><div className="filters">
       <div className="search"><input placeholder="Search name, ID, serial..." value={q} onChange={e => setQ(e.target.value)} /></div>
       <select value={ty} onChange={e => setTy(e.target.value)}><option value="">Assets & components</option><option value="Asset">Assets only</option><option value="Component">Components only</option></select>
       <select value={cat} onChange={e => setCat(e.target.value)}><option value="">All categories</option><CatOptions db={db} /></select>
@@ -30,6 +35,6 @@ export function Inventory({ ctx }) {
           <td>{['Repair', 'Dead'].includes(x.status) ? <CondTag c={x.condition} /> : <Switch on={x.condition !== 'Not Working'} onChange={on => ctx.run('POST', 'products/' + enc(x.id) + '/condition', { condition: on ? 'Working' : 'Not Working' })} />}</td>
           <td><div className="row-actions"><AssignBtn a={x} ctx={ctx} /><button className="icon-btn" title="Edit" onClick={() => ctx.open(<ProductModal ctx={ctx} id={x.id} />)}>✎</button><button className="icon-btn" title="Assign / shift" onClick={() => ctx.open(<AssignModal ctx={ctx} id={x.id} />)}>⇄</button>{ctx.isAdmin && <button className="icon-btn" title="Delete" onClick={() => del(x)}>×</button>}</div></td>
           <td>{x.invoiceFile ? <FileLink f={x.invoiceFile} /> : <span style={{ color: 'var(--muted)' }}>—</span>}</td></tr>)
-          : <Empty cols={10} text="No matching items found." />}</tbody></table></div></div>
+          : <Empty cols={10} text="No matching items found." />}</tbody></table></div></div>}
   </>;
 }

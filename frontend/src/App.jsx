@@ -81,7 +81,7 @@ export function App() {
       <div className="brand"><div className="brand-mark">A</div><div><strong>AssetDesk</strong><small>OFFICE INVENTORY</small></div></div>
       {NAV.filter(([label]) => ctx.isAdmin || label !== 'Manage').map(([label, items]) => <React.Fragment key={label}><div className="nav-label">{label}</div>
         {items.map(([k, ico, t]) => <button key={k} className={'nav-btn' + (active === k ? ' active' : '')} data-page={k} onClick={() => ctx.go(k)}><span className="ico">{ico}</span><span>{t}</span>{k === 'requests' && ctx.pendingRequests > 0 && <span className="nav-badge">{ctx.pendingRequests}</span>}</button>)}</React.Fragment>)}
-      <div className="sidebar-bottom">AssetDesk Inventory v3.1<br />Python + React<br />Data: {state.storage || "Local files"}</div>
+      <div className="sidebar-bottom">AssetDesk Inventory v3.2<br />Python + React<br />Data: {state.storage || "Local files"}</div>
     </aside>
     <main className="main">
       <header className="topbar"><div className="crumb">Workspace&nbsp; / &nbsp;<b>{staffBlocked ? 'Dashboard' : CRUMB[page]}</b></div><div className="top-right"><div className="today">{new Date().toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</div><div className="profile"><div className="avatar">{(ctx.me.name || '?').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase()}</div><div><strong>{ctx.me.name}</strong><small>{ctx.isAdmin ? 'Admin' : 'Staff'} · {ctx.me.username}</small></div><button className="btn" style={{ marginLeft: 8 }} onClick={logout}>Log out</button></div></div></header>

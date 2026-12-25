@@ -418,7 +418,7 @@ def users_api(method, p, body, me):
 
 # Parts of the API only an admin may use (the "Manage" section: employees, locations, reports, settings).
 ADMIN_ONLY = {"employees", "locations", "categories", "systems", "restore", "wipe", "reset", "users", "reports", "backup"}
-STAFF_REPORTS = {"trash", "stock"}   # reports staff may open from the Trash tab and the Stock Transactions page
+STAFF_REPORTS = {"trash", "stock", "storage"}   # reports staff may open from the Trash tab and the Stock Transactions page
 
 
 # ----------------------------------------------------------------- invoice uploads
@@ -509,7 +509,8 @@ def derive_status(db, a):
 
 def migrate(d):
     """Bring any older data file up to the current shape. Safe to run many times."""
-    for k in ["categories", "people", "assets", "systems", "transactions", "maintenance", "movements", "labs", "requests"]:
+    for k in ["categories", "people", "assets", "systems", "transactions", "maintenance", "movements", "labs", "requests",
+              "storage", "storeItems"]:
         d.setdefault(k, [])
     d.setdefault("catTypes", {})
     # Labs and office locations are one thing now: every place lives in d["labs"]; d["locations"] is only the store.
@@ -698,6 +699,188 @@ def add_products_bulk(db, body):
         add_product(db, one)
         ids.append(one["id"])
     return "Added %d products (%s to %s)" % (qty, ids[0], ids[-1])
+
+
+# ----------------------------------------------------------------- storage: cupboards > shelves > boxes > items
+# db["storage"]: flat list of places {id, kind: cupboard|shelf|box, name, parent, location, notes}
+# db["storeItems"]: what is kept there {id, place, name, quantity, remarks, productId, ...}
+STORE_KINDS = {"cupboard": ("CB", None), "shelf": ("SH", "cupboard"), "box": ("BX", "shelf")}
+
+
+def _place(db, pid, kind=None):
+    for x in db["storage"]:
+        if x["id"] == pid and (kind is None or x["kind"] == kind):
+            return x
+    raise ApiError("%s not found" % (kind or "Place").capitalize(), 404)
+
+
+def _next_store_id(db, prefix, key="storage"):
+    nums = [int(x["id"][len(prefix) + 1:]) for x in db[key] if re.match("^" + prefix + r"-\d+$", x.get("id", ""))]
+    return "%s-%03d" % (prefix, max([0] + nums) + 1)
+
+
+def place_path(db, pid):
+    """(cupboard, shelf, box) records for a place id (missing levels are None)."""
+    out = {"cupboard": None, "shelf": None, "box": None}
+    x = next((y for y in db["storage"] if y["id"] == pid), None)
+    while x:
+        out[x["kind"]] = x
+        x = next((y for y in db["storage"] if y["id"] == x.get("parent")), None)
+    return out["cupboard"], out["shelf"], out["box"]
+
+
+def place_label(db, pid):
+    return " / ".join(x["name"] for x in place_path(db, pid) if x)
+
+
+def storage_add(db, kind, body):
+    if kind not in STORE_KINDS:
+        raise ApiError("Unknown storage level")
+    prefix, parent_kind = STORE_KINDS[kind]
+    name = s(body.get("name"))
+    if not name:
+        raise ApiError("Enter a name")
+    parent = ""
+    if parent_kind:
+        parent = _place(db, s(body.get("parent")), parent_kind)["id"]
+    if any(x["kind"] == kind and x.get("parent", "") == parent and x["name"].lower() == name.lower() for x in db["storage"]):
+        raise ApiError("%s '%s' already exists here" % (kind.capitalize(), name))
+    rec = {"id": _next_store_id(db, prefix), "kind": kind, "name": name, "parent": parent,
+           "location": s(body.get("location")) if kind == "cupboard" else "", "notes": s(body.get("notes")),
+           "addedBy": actor(), "addedOn": today()}
+    db["storage"].append(rec)
+    return "%s '%s' added" % (kind.capitalize(), name)
+
+
+def storage_rename(db, pid, body):
+    x = _place(db, pid)
+    name = s(body.get("name"))
+    if not name:
+        raise ApiError("Enter a name")
+    x["name"] = name
+    if "notes" in body:
+        x["notes"] = s(body.get("notes"))
+    if x["kind"] == "cupboard" and "location" in body:
+        x["location"] = s(body.get("location"))
+    x["updatedBy"] = actor()
+    return "%s renamed to '%s'" % (x["kind"].capitalize(), name)
+
+
+def storage_delete(db, pid):
+    x = _place(db, pid)
+    ids, grow = {x["id"]}, True
+    while grow:
+        more = {y["id"] for y in db["storage"] if y.get("parent") in ids} - ids
+        grow = bool(more)
+        ids |= more
+    n_items = sum(1 for it in db["storeItems"] if it.get("place") in ids)
+    db["storage"] = [y for y in db["storage"] if y["id"] not in ids]
+    db["storeItems"] = [it for it in db["storeItems"] if it.get("place") not in ids]
+    return "%s '%s' deleted%s" % (x["kind"].capitalize(), x["name"], (" with %d item(s)" % n_items) if n_items else "")
+
+
+def _item_fields(db, it, body):
+    place = _place(db, s(body.get("place", it.get("place"))))
+    if place["kind"] == "cupboard":
+        raise ApiError("Choose a shelf (or a box on a shelf) for the item")
+    pid = s(body.get("productId", it.get("productId", "")))
+    if pid:
+        prod = find_asset(db, pid)
+        other = next((o for o in db["storeItems"] if o.get("productId") == pid and o.get("id") != it.get("id")), None)
+        if other:
+            raise ApiError("%s is already stored in %s" % (pid, place_label(db, other["place"])))
+        if prod.get("status") == "Dead":
+            raise ApiError("%s is in Dead stock" % pid)
+    name = s(body.get("name", it.get("name"))) or (find_asset(db, pid)["name"] if pid else "")
+    if not name:
+        raise ApiError("Enter the item name")
+    it.update(place=place["id"], name=name, productId=pid,
+              quantity=s(body.get("quantity", it.get("quantity", "1"))) or ("1" if pid else ""),
+              remarks=s(body.get("remarks", it.get("remarks", ""))),
+              category=s(body.get("category", it.get("category", ""))),
+              condition=s(body.get("condition", it.get("condition", ""))))
+    return it
+
+
+def store_item_add(db, body):
+    it = _item_fields(db, {"id": _next_store_id(db, "ITM", "storeItems")}, body)
+    it.update(addedBy=actor(), addedOn=today())
+    db["storeItems"].append(it)
+    if it["productId"]:
+        db["movements"].append({"date": today(), "assetId": it["productId"], "action": "Put in storage",
+                                "from": "—", "to": place_label(db, it["place"]), "notes": ""})
+    return "%s stored in %s" % (it["name"], place_label(db, it["place"]))
+
+
+def store_item_update(db, iid, body):
+    it = next((x for x in db["storeItems"] if x["id"] == iid), None)
+    if not it:
+        raise ApiError("Item not found", 404)
+    old = it.get("place")
+    _item_fields(db, it, body)
+    it["updatedBy"] = actor()
+    if it["productId"] and old != it["place"]:
+        db["movements"].append({"date": today(), "assetId": it["productId"], "action": "Moved in storage",
+                                "from": place_label(db, old), "to": place_label(db, it["place"]), "notes": ""})
+    return "%s updated" % it["name"]
+
+
+def store_item_delete(db, iid):
+    it = next((x for x in db["storeItems"] if x["id"] == iid), None)
+    if not it:
+        raise ApiError("Item not found", 404)
+    db["storeItems"].remove(it)
+    return "%s removed from %s" % (it["name"], place_label(db, it["place"]))
+
+
+def storage_rows(db, cupboard_id=None):
+    """Rows for the storage report, in cupboard > shelf > box order (items directly on a shelf first)."""
+    assets = {a["id"]: a for a in db["assets"]}
+    kids = lambda pid, kind: [x for x in db["storage"] if x.get("parent") == pid and x["kind"] == kind]
+    rows = []
+
+    def item_row(cb, sh, bx, it):
+        a = assets.get(it.get("productId")) or {}
+        return [cb["name"], cb.get("location", ""), sh["name"], bx["name"] if bx else "", it["name"], it.get("quantity", ""),
+                it.get("remarks", ""), it.get("productId", ""), it.get("category") or a.get("category", ""),
+                " ".join(v for v in [a.get("brand", ""), a.get("model", "")] if v), a.get("serial", ""),
+                it.get("condition") or a.get("condition", ""), a.get("status", ""), it.get("addedBy", ""), it.get("addedOn", "")]
+    for cb in [x for x in db["storage"] if x["kind"] == "cupboard" and (not cupboard_id or x["id"] == cupboard_id)]:
+        for sh in kids(cb["id"], "shelf"):
+            for it in [i for i in db["storeItems"] if i.get("place") == sh["id"]]:
+                rows.append(item_row(cb, sh, None, it))
+            for bx in kids(sh["id"], "box"):
+                items = [i for i in db["storeItems"] if i.get("place") == bx["id"]]
+                for it in items:
+                    rows.append(item_row(cb, sh, bx, it))
+    return rows
+
+
+STORAGE_COLS = [("cupboard", "Cupboard"), ("cbLocation", "Cupboard location"), ("shelf", "Shelf"), ("box", "Box"),
+                ("name", "Name"), ("quantity", "Quantity"), ("remarks", "Remarks"), ("productId", "Product ID"),
+                ("category", "Product type"), ("brandModel", "Brand / model"), ("serial", "Serial number"),
+                ("condition", "Condition"), ("status", "Status"), ("addedBy", "Added by"), ("addedOn", "Added on")]
+
+
+def storage_xlsx(db, qs):
+    """Storage report workbook: one sheet per cupboard laid out like the paper register
+    (shelf written once, then its items), plus an "All cupboards" sheet."""
+    g = lambda k: (qs.get(k) or [""])[0]
+    cols = [col(k, l, "date" if k == "addedOn" else "text") for k, l in STORAGE_COLS]
+    sheets = []
+    full = filter_report({"name": "storage", "title": "All cupboards", "columns": cols, "rows": storage_rows(db)}, qs)
+    for cb in [x for x in db["storage"] if x["kind"] == "cupboard"]:
+        rows = [r_ for r_ in full["rows"] if r_[0] == cb["name"]]
+        filtered = any(g(k) for k in ("q", "df", "dt")) or any(k.startswith("f_") and g(k) for k in qs)
+        if (g("cupboard") and g("cupboard") != cb["id"]) or (filtered and not rows):
+            continue
+        out, last = [], None
+        for r_ in rows:
+            out.append([r_[2] if r_[2] != last else ""] + r_[3:])
+            last = r_[2]
+        sheets.append({"title": cb["name"], "columns": cols[2:], "rows": out})
+    sheets.append(dict(full, title="All cupboards"))
+    return "assetdesk-storage-%s.xlsx" % today(), xlsx_bytes(sheets)
 
 
 def set_star(db, asset_id, body):
@@ -1562,6 +1745,7 @@ REPORTS = [
     ("stock", "Stock log", "All device logs together: movements, stock transactions and maintenance."),
     ("trash", "Dead stock", "Products in Trash: life span, cost, repairs and usage."),
     ("requests", "Product requests", "Staff requests and the admin decisions."),
+    ("storage", "Storage (cupboards)", "Everything kept in cupboards: cupboard, shelf, box, name, quantity, remarks and product details."),
 ]
 REPORT_NAMES = {k: t for k, t, _ in REPORTS}
 
@@ -1667,6 +1851,9 @@ def build_report(db, kind, qs=None):
                  q.get("payload", {}).get("category"), num(q.get("payload", {}).get("quantity")) or 1, q.get("requestedBy"),
                  q.get("requestedOn"), q.get("status"), q.get("decidedBy"), q.get("decidedOn"), q.get("note"), q.get("result")]
                 for q in reversed(db["requests"])]
+    elif kind == "storage":
+        cols = [col(k, l, "date" if k == "addedOn" else "text") for k, l in STORAGE_COLS]
+        rows = storage_rows(db, (qs.get("cupboard") or [""])[0] or None)
     else:
         raise ApiError("Unknown report", 404)
     rows = [["" if v is None else v for v in row] for row in rows]
@@ -1806,6 +1993,8 @@ def report_xlsx(db, name, qs):
     if name == "all":
         reps = [plain(build_report(db, k)) for k, _, _ in REPORTS if k != "stock"]
         return "assetdesk-all-reports-%s.xlsx" % today(), xlsx_bytes(reps)
+    if name == "storage":
+        return storage_xlsx(db, qs)
     rep = plain(filter_report(build_report(db, name, qs), qs))
     return "assetdesk-%s-%s.xlsx" % (name, today()), xlsx_bytes([rep])
 
@@ -1910,6 +2099,21 @@ def handle_api(method, parts, body, qs):
             res = update_product(db, p[1], body)
         elif method == "DELETE" and len(p) == 2:
             res = delete_product(db, p[1])
+    elif p[0] == "storage":
+        if method == "POST" and len(p) == 2 and p[1] in STORE_KINDS:
+            res = storage_add(db, p[1], body)
+        elif method == "POST" and p == ["storage", "items"]:
+            res = store_item_add(db, body)
+        elif len(p) == 3 and p[1] == "items" and method == "PUT":
+            res = store_item_update(db, p[2], body)
+        elif len(p) == 3 and p[1] == "items" and method == "DELETE":
+            res = store_item_delete(db, p[2])
+        elif len(p) == 2 and method == "PUT":
+            res = storage_rename(db, p[1], body)
+        elif len(p) == 2 and method == "DELETE":
+            if ACTOR["role"] != "admin":
+                raise ApiError("Only an admin can delete cupboards, shelves or boxes", 403)
+            res = storage_delete(db, p[1])
     elif p[0] == "requests" and len(p) == 3 and method == "POST":
         if p[2] in ("approve", "reject"):
             if ACTOR["role"] != "admin":

@@ -1,4 +1,4 @@
-ASSETDESK v3.1 — Python backend + React app (Vite)
+ASSETDESK v3.2 — Python backend + React app (Vite)
 
 RUN (no Node.js needed: the React app is already built into static/)
 1. Install Python 3.8 or newer (see requirements.txt).
@@ -26,6 +26,15 @@ TRASH (Assignments & Shifts > Trash tab)
 
 Every assignment, shift, stock transaction, maintenance record and product added stores the name of
 the user who made it, shown as "by ..." in the logs and in the reports.
+
+CUPBOARDS, SHELVES AND BOXES (Inventory > "Cupboards & shelves" tab)
+   Add a cupboard (name + room), shelves inside it and boxes on a shelf. Add items to a shelf or a box: any item
+   (name, quantity such as "5", "4&2" or "NA", type, condition, remarks) or a product from Inventory (its ID,
+   serial and condition are shown and the move is logged). "Storage report" shows the paper-style register:
+   one table per cupboard, shelf written once with its items (Location, Box, Name, Quantity, Remarks + every
+   detail), with Print and Excel (one sheet per cupboard + an "All cupboards" sheet). Staff can add and edit;
+   only an admin can delete a cupboard, shelf or box. Also under Reports > "Storage (cupboards)".
+   Saved in MongoDB collections "storage" and "storeItems" (or data/data.json).
 
 IMPORT PRODUCTS (Inventory > "Import Excel / JSON")
    The popup shows the columns, an Excel template to download and a JSON example. Upload a .xlsx, .json or

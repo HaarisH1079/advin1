@@ -21,7 +21,7 @@ function show(v, type) {
 const FILTER_ORDER = ['category', 'ptype', 'type', 'location', 'status', 'condition', 'employee', 'dept', 'kind', 'event', 'vendor', 'warrantyState', 'brand'];
 const rank = k => { const i = FILTER_ORDER.indexOf(k); return i < 0 ? 99 : i; };
 
-const MAIN = ['assets', 'assignments', 'maintenance', 'transactions', 'trash', 'summary'];
+const MAIN = ['assets', 'assignments', 'maintenance', 'transactions', 'trash', 'storage'];
 
 export function Reports({ ctx }) {
   const [list, setList] = useState([]);

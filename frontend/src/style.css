@@ -156,3 +156,22 @@ button.file-link:hover{background:#e3efff}
 .report-filters select,.report-filters input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:12px;background:white;max-width:190px}
 .report-filters select.on{border-color:var(--blue);background:#f3f8ff;color:var(--blue)}
 .date-range{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+/* cupboards > shelves > boxes */
+.inv-views{max-width:520px}
+.st-bar{margin-bottom:14px}.st-cupboard{margin-bottom:16px}
+.st-cupboard .panel-head h3{margin:0}.st-cupboard .panel-head small{color:var(--muted)}
+.st-shelf{border-top:1px solid var(--line);padding:10px 19px 12px}
+.st-shelf-head,.st-box-head{display:flex;align-items:center;gap:8px;padding:4px 0 8px}.st-shelf-head b{font-size:13px}
+.st-gap{flex:1}.st-tools{display:inline-flex;gap:4px;opacity:.6}.st-tools:hover{opacity:1}
+.st-shelf-head .btn,.st-box-head .btn{padding:4px 10px;font-size:11px}
+.st-box{margin:6px 0 6px 18px;border:1px dashed #cdd7e6;border-radius:9px;padding:4px 12px 8px;background:#fbfcfe}
+.st-item{display:grid;grid-template-columns:minmax(0,2.2fr) 90px minmax(0,1.6fr) auto;gap:10px;align-items:center;padding:7px 10px;border-radius:7px;font-size:12px}
+.st-item:nth-child(even){background:#f6f8fb}.st-item small{color:var(--muted)}.st-qty{font-weight:650}.st-rem{color:#56647a}
+.st-empty{color:var(--muted);font-size:12px;padding:4px 10px}
+.st-report h2{margin:0}.st-rep-title{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.st-rep-title small{color:var(--muted)}
+.st-rep-cb{margin-bottom:22px;overflow-x:auto}.st-rep-cb h3{margin:0 0 6px;font-size:15px}.st-rep-cb h3 small{color:var(--muted);font-weight:500}
+.st-rep-cb table{width:100%;border-collapse:collapse;font-size:11px}.st-rep-cb th,.st-rep-cb td{border:1px solid #cfd8e4;padding:5px 7px;text-align:left;vertical-align:top}
+.st-rep-cb th{background:#eef3fa;font-size:10px;text-transform:uppercase}.st-shelf-cell{font-weight:700;background:#f8fafd}
+@media(max-width:700px){.st-item{grid-template-columns:1fr 60px}.st-rem,.st-item .row-actions{grid-column:span 2}}
+@media print{body *{visibility:hidden}.print-area,.print-area *{visibility:visible}.print-area{position:absolute;left:0;top:0;width:100%}
+  .modal-backdrop{position:static!important;background:none!important}.modal{box-shadow:none!important;max-height:none!important;overflow:visible!important}}
