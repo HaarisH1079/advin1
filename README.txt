@@ -1,4 +1,4 @@
-ASSETDESK v3.2 — Python backend + React app (Vite)
+ASSETDESK v3.3 — Python backend + React app (Vite)
 
 RUN (no Node.js needed: the React app is already built into static/)
 1. Install Python 3.8 or newer (see requirements.txt).
@@ -26,6 +26,18 @@ TRASH (Assignments & Shifts > Trash tab)
 
 Every assignment, shift, stock transaction, maintenance record and product added stores the name of
 the user who made it, shown as "by ..." in the logs and in the reports.
+
+DAILY ACTIVITY ENTRY (sidebar > Daily Entry, every login)
+   Name, activity date (today or earlier) and Declare (None / Leave / Week off). Nine activity tabs: Class,
+   Seminar / Work Shop, Marketing Support, Course Preparation, Self Learning / Knowledge Sharing, Faculty
+   Development, Travelling Time, Others, Raise Complaint. Each entry has Time from / Time to (HH:MM; the next
+   entry starts where the last one ended, day starts 09:00), Worked at (Center / College / Corporate / Work from
+   home), worked hours, the tab's own fields and "Did you face any issue?". Overlapping slots are refused.
+   Save (or Ctrl+S), Clear, Delete, Exit. "Entries for the day" lists the day: select a row, then Edit.
+   "My entries" lists your days and hours. Staff enter only their own day; an admin can pick anyone.
+   Admin edits the dropdown lists (colleges, depts, courses, issue names, Others headings ...) in
+   Settings > Dropdown values. Reports > "Daily activity" lists every entry (Excel export with filters).
+   Saved in MongoDB collections "dailyEntries" and "dayStatus".
 
 CUPBOARDS, SHELVES AND BOXES (Inventory > "Cupboards & shelves" tab)
    Add a cupboard (name + room), shelves inside it and boxes on a shelf. Add items to a shelf or a box: any item

@@ -175,3 +175,37 @@ button.file-link:hover{background:#e3efff}
 @media(max-width:700px){.st-item{grid-template-columns:1fr 60px}.st-rem,.st-item .row-actions{grid-column:span 2}}
 @media print{body *{visibility:hidden}.print-area,.print-area *{visibility:visible}.print-area{position:absolute;left:0;top:0;width:100%}
   .modal-backdrop{position:static!important;background:none!important}.modal{box-shadow:none!important;max-height:none!important;overflow:visible!important}}
+/* Daily Activity Entry */
+.daily .panel{margin-bottom:16px}
+.de-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 16px}
+.de-f{display:flex;flex-direction:column;gap:5px;min-width:0}.de-f.wide{grid-column:span 2}.de-f.full{grid-column:1/-1}
+.de-f label{font-size:11px;font-weight:650;color:#3a4a60;display:flex;justify-content:space-between}.de-req{color:var(--red)}.de-count{color:var(--muted);font-weight:400}
+.de-f input,.de-f select,.de-f textarea,.de-box textarea{border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;font-size:13px;background:white;width:100%;box-sizing:border-box}
+.de-f textarea,.de-box textarea{min-height:64px;resize:vertical}.de-f input[readonly]{background:#f6f8fb;color:#56647a}
+.de-hint{color:var(--muted);font-size:11px}
+.de-head{padding:16px 19px}
+.de-tabs{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;padding:16px 19px}
+.de-tabs button{border:1px solid var(--line);background:white;border-radius:10px;padding:10px 6px;font:inherit;font-size:12px;font-weight:600;color:#9b2c3a;cursor:pointer;min-height:52px;line-height:1.25}
+.de-tabs button:hover{border-color:var(--blue)}.de-tabs button.on{background:var(--blue);border-color:var(--blue);color:white;box-shadow:0 4px 12px #2d79df44}
+.de-common{background:#f8fafd;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 19px}
+.de-seg{display:flex;gap:4px;background:#f1f4f9;border:1px solid var(--line);border-radius:9px;padding:3px;flex-wrap:wrap}
+.de-seg button{flex:1;border:0;background:transparent;border-radius:7px;padding:8px 10px;font:inherit;font-size:12px;color:#4b5a70;cursor:pointer;white-space:nowrap}
+.de-seg button.on{background:white;color:var(--blue);font-weight:650;box-shadow:0 1px 4px #0d1b2c1f}
+.de-hours{border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13px;background:#f6f8fb;color:#3a4a60}.de-hours.bad{color:var(--red)}
+.de-body{padding:16px 19px}.de-title{color:#a12b3a;margin:0 0 14px;font-size:16px}.de-title small{color:var(--muted);font-weight:500;font-size:12px}
+.de-box{border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;margin:16px 0 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.de-box legend{font-size:11px;font-weight:650;color:#3a4a60;padding:0 6px}.de-box .de-seg{min-width:260px}.de-q{font-size:11px;color:#56647a}
+.de-grid .de-box{margin:0}.de-grades{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%}
+.de-info{background:#eef5ff;border:1px solid #c9dcfb;border-radius:9px;padding:10px 12px;font-size:12px;color:#2a4a7a}
+.de-foot{display:flex;align-items:center;gap:8px;padding:12px 19px;border-top:1px solid var(--line);background:#fafbfd;flex-wrap:wrap}
+.de-foot kbd{border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px;background:white}.de-gap{flex:1}
+.btn.danger{color:var(--red);border-color:#f4c5c5}
+.de-declared{padding:16px 19px;color:#9b6a24;background:#fff8eb}
+.de-row{cursor:pointer}.de-row.sel td{background:#eef5ff}.de-det{color:#4b5a70;max-width:420px}
+@media(max-width:1100px){.de-tabs{grid-template-columns:repeat(5,1fr)}.de-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.de-tabs{grid-template-columns:repeat(3,1fr)}.de-grid{grid-template-columns:1fr}.de-f.wide{grid-column:auto}.de-grades{grid-template-columns:repeat(3,1fr)}}
+.de-common .de-grid{grid-template-columns:1fr 1fr 2.2fr 1fr}.de-common .de-f.wide{grid-column:auto}
+.de-req{margin-right:auto;margin-left:3px}
+@media(max-width:1100px){.de-common .de-grid{grid-template-columns:1fr 1fr}.de-common .de-f.wide{grid-column:1/-1}}
+@media(max-width:700px){.de-common .de-grid{grid-template-columns:1fr}}
+.de-grid .full{grid-column:1/-1;align-items:stretch}

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { api, enc } from '../api';
 import { NameModal, UserModal, WipeModal } from '../components/modals';
 import { MultiSelect, PageHead } from '../components/ui';
+import { DropdownPanel } from './DailyEntry';
 import { WIPE, iconFor, muted } from '../utils';
 
 export function Settings({ ctx }) {
@@ -40,6 +41,7 @@ export function Settings({ ctx }) {
       </div></div>
     </div>
     <UsersPanel ctx={ctx} />
+    <DropdownPanel ctx={ctx} />
     <div className="notice" style={{ marginTop: 16 }}>Data is stored on the computer running server.py. Anyone who can open the server address can use it; for a multi-user office deployment add user logins and run it behind a secure web server.</div>
   </>;
 }

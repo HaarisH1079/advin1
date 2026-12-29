@@ -510,8 +510,11 @@ def derive_status(db, a):
 def migrate(d):
     """Bring any older data file up to the current shape. Safe to run many times."""
     for k in ["categories", "people", "assets", "systems", "transactions", "maintenance", "movements", "labs", "requests",
-              "storage", "storeItems"]:
+              "storage", "storeItems", "dailyEntries", "dayStatus"]:
         d.setdefault(k, [])
+    dd = d.setdefault("dropdowns", {})
+    for k, v in DEFAULT_DROPDOWNS.items():
+        dd.setdefault(k, list(v))
     d.setdefault("catTypes", {})
     # Labs and office locations are one thing now: every place lives in d["labs"]; d["locations"] is only the store.
     for loc in d.get("locations", []):
@@ -881,6 +884,170 @@ def storage_xlsx(db, qs):
         sheets.append({"title": cb["name"], "columns": cols[2:], "rows": out})
     sheets.append(dict(full, title="All cupboards"))
     return "assetdesk-storage-%s.xlsx" % today(), xlsx_bytes(sheets)
+
+
+# ----------------------------------------------------------------- daily activity entry
+ACTIVITIES = ["Class", "Seminar / Work Shop", "Marketing Support", "Course Preparation", "Self Learning / Knowledge Sharing",
+              "Faculty Development", "Travelling Time", "Others", "Raise Complaint"]
+PLACES = ["Center", "College", "Corporate", "Work from home"]
+DAY_START = "09:00"
+DEFAULT_DROPDOWNS = {  # admin edits these in Settings > Dropdown values
+    "colleges": ["Head Office", "Partner College 1"],
+    "depts": ["CSE", "IT", "ECE", "EEE", "MECH", "MBA", "MCA"],
+    "sections": ["A", "B", "C", "D"],
+    "yop": ["2025", "2026", "2027", "2028"],
+    "courses": ["Python", "Java", "Networking (CCNA)", "Web Development", "Data Science"],
+    "sessionTypes": ["Theory", "Lab / Practical", "Assessment", "Project"],
+    "materialTypes": ["PPT", "Notes / PDF", "Lab manual", "Question bank", "Video"],
+    "fdTypes": ["Team meeting", "Training attended", "Review meeting", "Break"],
+    "travelModes": ["Bike", "Car", "Bus", "Train", "Auto / Cab", "Walk"],
+    "othersHeadings": ["Lab maintenance", "System installation", "Inventory work", "Admin work", "Other"],
+    "issueNames": ["System not working", "Network / Internet", "Power / UPS", "Projector / Display", "Software licence", "Other"],
+}
+ACTIVITY_REQUIRED = {  # field: label, per activity
+    "Class": {"college": "College name", "dept": "Dept", "course": "Course", "topic": "Topic covered"},
+    "Seminar / Work Shop": {"semType": "Type", "college": "College name", "dept": "Dept"},
+    "Marketing Support": {"mktType": "Marketing type", "college": "College name / Database name", "totalCalls": "Total calls"},
+    "Course Preparation": {"course": "Course ID", "details": "Session details"},
+    "Self Learning / Knowledge Sharing": {"slType": "Type", "course": "Course ID", "details": "Session details"},
+    "Faculty Development": {"fdType": "Type", "remarks": "Remarks"},
+    "Travelling Time": {"fromPlace": "From place", "toPlace": "To place", "mode": "Mode of travel"},
+    "Others": {"heading": "Heading"},
+    "Raise Complaint": {"issueName": "Issue name", "issueRemarks": "Issue remarks"},
+}
+
+
+def _mins(t):
+    m = re.match(r"^(\d{1,2}):(\d{2})$", s(t))
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return None
+    return int(m.group(1)) * 60 + int(m.group(2))
+
+
+def _who(body):
+    """Whose entries: staff always themselves; an admin may pick another login."""
+    u = s(body.get("user")) or ACTOR.get("username", "")
+    if u != ACTOR.get("username") and ACTOR["role"] != "admin":
+        raise ApiError("You can only enter your own activities", 403)
+    found = next((x for x in load_users() if x["username"] == u), None)
+    if not found:
+        raise ApiError("Unknown user")
+    return found
+
+
+def day_status(db, user, d):
+    return next((x for x in db["dayStatus"] if x["user"] == user and x["date"] == d), None)
+
+
+def _check_entry(db, e, ignore_id=None):
+    if e["activity"] not in ACTIVITIES:
+        raise ApiError("Choose an activity")
+    if not to_date(e["date"]):
+        raise ApiError("Choose the activity date")
+    if e["date"] > today():
+        raise ApiError("You cannot enter activities for a future date")
+    a, b = _mins(e["timeFrom"]), _mins(e["timeTo"])
+    if a is None:
+        raise ApiError("Enter Time From as HH:MM")
+    if b is None:
+        raise ApiError("Enter Time To as HH:MM")
+    if b <= a:
+        raise ApiError("Time To must be after Time From")
+    if e["place"] not in PLACES:
+        raise ApiError("Choose where you worked (Center, College, Corporate or Work from home)")
+    st = day_status(db, e["user"], e["date"])
+    if st and st.get("declare") in ("Leave", "Week off"):
+        raise ApiError("%s is declared as %s. Change Declare to None first." % (e["date"], st["declare"]))
+    for k, label in ACTIVITY_REQUIRED[e["activity"]].items():
+        if not s(e["fields"].get(k)):
+            raise ApiError("%s is required" % label)
+    if e["activity"] == "Travelling Time" and e["fields"].get("fromPlace") == e["fields"].get("toPlace"):
+        raise ApiError("From place and To place must be different")
+    if e.get("issue") == "Yes" and not s(e.get("issueText")):
+        raise ApiError("Describe the issue you faced")
+    for o in db["dailyEntries"]:
+        if o["user"] == e["user"] and o["date"] == e["date"] and o["id"] != ignore_id:
+            oa, ob = _mins(o["timeFrom"]), _mins(o["timeTo"])
+            if a < ob and oa < b:
+                raise ApiError("%s-%s overlaps your %s entry (%s-%s)" % (e["timeFrom"], e["timeTo"], o["activity"], o["timeFrom"], o["timeTo"]))
+    e["minutes"] = b - a
+
+
+def _entry_from(body, user):
+    f = body.get("fields") if isinstance(body.get("fields"), dict) else {}
+    return {"user": user["username"], "userName": user["name"], "date": s(body.get("date"))[:10], "activity": s(body.get("activity")),
+            "timeFrom": s(body.get("timeFrom")).zfill(5), "timeTo": s(body.get("timeTo")).zfill(5), "place": s(body.get("place")) or "Center",
+            "fields": {k: (s(v) if not isinstance(v, (int, float)) else v) for k, v in f.items() if k and len(k) < 40},
+            "issue": "Yes" if body.get("issue") == "Yes" else "No", "issueText": s(body.get("issueText"))[:500]}
+
+
+def daily_add(db, body):
+    user = _who(body)
+    e = _entry_from(body, user)
+    e["id"] = _next_store_id(db, "DAY", "dailyEntries")
+    _check_entry(db, e)
+    e.update(addedBy=actor(), addedOn=today())
+    db["dailyEntries"].append(e)
+    return "%s %s-%s saved" % (e["activity"], e["timeFrom"], e["timeTo"])
+
+
+def daily_update(db, eid, body):
+    o = next((x for x in db["dailyEntries"] if x["id"] == eid), None)
+    if not o:
+        raise ApiError("Entry not found", 404)
+    if o["user"] != ACTOR.get("username") and ACTOR["role"] != "admin":
+        raise ApiError("You can only change your own entries", 403)
+    user = next((x for x in load_users() if x["username"] == o["user"]), {"username": o["user"], "name": o.get("userName", "")})
+    e = _entry_from(dict(body, date=o["date"]), user)
+    e["id"] = eid
+    _check_entry(db, e, ignore_id=eid)
+    o.update(e, updatedBy=actor(), updatedOn=today())
+    return "%s %s-%s updated" % (e["activity"], e["timeFrom"], e["timeTo"])
+
+
+def daily_delete(db, eid):
+    o = next((x for x in db["dailyEntries"] if x["id"] == eid), None)
+    if not o:
+        raise ApiError("Entry not found", 404)
+    if o["user"] != ACTOR.get("username") and ACTOR["role"] != "admin":
+        raise ApiError("You can only delete your own entries", 403)
+    db["dailyEntries"].remove(o)
+    return "%s %s-%s deleted" % (o["activity"], o["timeFrom"], o["timeTo"])
+
+
+def daily_declare(db, body):
+    user = _who(body)
+    d, dec = s(body.get("date"))[:10], s(body.get("declare"))
+    if not to_date(d):
+        raise ApiError("Choose the date")
+    if dec not in ("", "None", "Leave", "Week off"):
+        raise ApiError("Declare must be None, Leave or Week off")
+    db["dayStatus"] = [x for x in db["dayStatus"] if not (x["user"] == user["username"] and x["date"] == d)]
+    if dec in ("Leave", "Week off"):
+        if any(x["user"] == user["username"] and x["date"] == d for x in db["dailyEntries"]):
+            raise ApiError("Delete the entries of %s before declaring %s" % (d, dec))
+        db["dayStatus"].append({"user": user["username"], "userName": user["name"], "date": d, "declare": dec, "by": actor()})
+        return "%s declared as %s" % (d, dec)
+    return "%s is a working day" % d
+
+
+def set_dropdown(db, key, body):
+    if key not in DEFAULT_DROPDOWNS:
+        raise ApiError("Unknown list", 404)
+    vals = [s(v) for v in (body.get("values") or []) if s(v)]
+    db["dropdowns"][key] = list(dict.fromkeys(vals))
+    return "List saved (%d values)" % len(db["dropdowns"][key])
+
+
+def entry_details(e):
+    f = e.get("fields", {})
+    order = ["college", "dept", "section", "yop", "course", "session", "topic", "students", "semType", "role", "mktType", "totalCalls",
+             "fresh", "gradeA", "gradeBplus", "gradeBminus", "gradeC", "gradeNR", "database", "slType", "sessionType", "materialType",
+             "quantity", "stored", "details", "fdType", "fromPlace", "toPlace", "mode", "purpose", "heading", "issueName", "issueRemarks", "remarks"]
+    names = {"semType": "type", "mktType": "type", "slType": "type", "fdType": "type", "gradeA": "A", "gradeBplus": "B+",
+             "gradeBminus": "B-", "gradeC": "C", "gradeNR": "NR", "totalCalls": "calls", "stored": "stored at"}
+    parts = [("%s: %s" % (names.get(k, k), f[k])) for k in order if s(f.get(k))]
+    return "; ".join(parts)
 
 
 def set_star(db, asset_id, body):
@@ -1729,7 +1896,9 @@ def stats(db):
 def state(db):
     return {"db": db, "stats": stats(db), "logs": log_entries(db), "store": STORE, "today": today(), "maxUpload": MAX_UPLOAD, "storage": STORAGE_NAME,
             "life": {a["id"]: lifetime(db, a) for a in db["assets"] if a.get("status") == "Dead"},
-            "nextIds": {"ASSET": next_product_id(db, "ASSET"), "COMPONENT": next_product_id(db, "COMPONENT")}}
+            "nextIds": {"ASSET": next_product_id(db, "ASSET"), "COMPONENT": next_product_id(db, "COMPONENT")},
+            "users": [public_user(u) for u in load_users()] if ACTOR.get("role") == "admin" else [],
+            "activities": ACTIVITIES, "places": PLACES, "dayStart": DAY_START}
 
 
 # ----------------------------------------------------------------- reports (shown in the app, exported to Excel)
@@ -1745,6 +1914,7 @@ REPORTS = [
     ("stock", "Stock log", "All device logs together: movements, stock transactions and maintenance."),
     ("trash", "Dead stock", "Products in Trash: life span, cost, repairs and usage."),
     ("requests", "Product requests", "Staff requests and the admin decisions."),
+    ("daily", "Daily activity", "Everyone's daily entries: date, person, time slot, hours, activity, place, details and issues."),
     ("storage", "Storage (cupboards)", "Everything kept in cupboards: cupboard, shelf, box, name, quantity, remarks and product details."),
 ]
 REPORT_NAMES = {k: t for k, t, _ in REPORTS}
@@ -1851,6 +2021,16 @@ def build_report(db, kind, qs=None):
                  q.get("payload", {}).get("category"), num(q.get("payload", {}).get("quantity")) or 1, q.get("requestedBy"),
                  q.get("requestedOn"), q.get("status"), q.get("decidedBy"), q.get("decidedOn"), q.get("note"), q.get("result")]
                 for q in reversed(db["requests"])]
+    elif kind == "daily":
+        cols = [col("date", "Date", "date"), col("person", "Person"), col("timeFrom", "From"), col("timeTo", "To"),
+                col("hours", "Hours", "number"), col("activity", "Activity"), col("place", "Worked at"),
+                col("details", "Details"), col("issue", "Issue faced"), col("issueText", "Issue details")]
+        ents = sorted(db["dailyEntries"], key=lambda e: (e["date"], e.get("userName", ""), e["timeFrom"]), reverse=True)
+        rows = [[e["date"], e.get("userName") or e["user"], e["timeFrom"], e["timeTo"], round(e.get("minutes", 0) / 60.0, 2),
+                 e["activity"], e["place"], entry_details(e), e.get("issue", "No"), e.get("issueText", "")] for e in ents]
+        rows += [[x["date"], x.get("userName") or x["user"], "", "", 0, x["declare"], "", "Declared by " + x.get("by", ""), "", ""]
+                 for x in db["dayStatus"]]
+        rows.sort(key=lambda r_: (r_[0], r_[1], r_[2]), reverse=True)
     elif kind == "storage":
         cols = [col(k, l, "date" if k == "addedOn" else "text") for k, l in STORAGE_COLS]
         rows = storage_rows(db, (qs.get("cupboard") or [""])[0] or None)
@@ -2099,6 +2279,19 @@ def handle_api(method, parts, body, qs):
             res = update_product(db, p[1], body)
         elif method == "DELETE" and len(p) == 2:
             res = delete_product(db, p[1])
+    elif p[0] == "daily":
+        if method == "POST" and p == ["daily"]:
+            res = daily_add(db, body)
+        elif method == "PUT" and len(p) == 2:
+            res = daily_update(db, p[1], body)
+        elif method == "DELETE" and len(p) == 2:
+            res = daily_delete(db, p[1])
+        elif method == "POST" and p == ["daily", "declare"]:
+            res = daily_declare(db, body)
+    elif p[0] == "dropdowns" and len(p) == 2 and method == "PUT":
+        if ACTOR["role"] != "admin":
+            raise ApiError("Only an admin can change the dropdown values", 403)
+        res = set_dropdown(db, p[1], body)
     elif p[0] == "storage":
         if method == "POST" and len(p) == 2 and p[1] in STORE_KINDS:
             res = storage_add(db, p[1], body)
@@ -2379,7 +2572,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError("Only an admin can do that", 403)
                     if method == "DELETE" and parts[0] == "products" and me["role"] != "admin":
                         raise ApiError("Only an admin can delete products", 403)
-                    ACTOR["name"], ACTOR["role"] = me["name"], me["role"]
+                    ACTOR["name"], ACTOR["role"], ACTOR["username"] = me["name"], me["role"], me["username"]
                     if parts == ["me"]:
                         return self.send(200, {"ok": True, "user": public_user(me)})
                     if parts[0] == "users":
